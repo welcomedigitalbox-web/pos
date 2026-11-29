@@ -59,6 +59,10 @@ export default function CashDrawerPage() {
   const [showMove, setShowMove] = useState(false);
   const [moveDir, setMoveDir] = useState<"in" | "out">("out");
   const [moveAmount, setMoveAmount] = useState("");
+  // Money spent during the shift is often remembered only at closing time,
+  // so the close box can record it as a cash-out instead of leaving a gap.
+  const [payoutAmt, setPayoutAmt] = useState("");
+  const [payoutWhy, setPayoutWhy] = useState("");
   const [moveReason, setMoveReason] = useState("");
 
   const [showClose, setShowClose] = useState(false);
@@ -271,6 +275,32 @@ export default function CashDrawerPage() {
       await load();
     } catch (err) {
       showToast("❌ " + (err instanceof Error ? err.message : String(err)));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function recordPayout() {
+    if (!session) return;
+    const amt = Number(payoutAmt);
+    if (!amt || amt <= 0) return showToast(t("drawer_invalidAmount"));
+    if (!payoutWhy.trim()) return showToast(t("drawer_reasonRequired"));
+    setSaving(true);
+    try {
+      const { error } = await supabase.from("cash_movements").insert({
+        session_id: session.id,
+        direction: "out",
+        amount: amt,
+        reason: payoutWhy.trim(),
+        created_by: profile?.email || null,
+      });
+      if (error) throw error;
+      showToast(t("drawer_movementAdded"));
+      setPayoutAmt("");
+      setPayoutWhy("");
+      await load();
+    } catch (err) {
+      showToast("x " + (err instanceof Error ? err.message : String(err)));
     } finally {
       setSaving(false);
     }
@@ -689,6 +719,24 @@ export default function CashDrawerPage() {
               )}
               <div className="flex justify-between font-bold text-slate-900 border-t border-slate-200 pt-1">
                 <span>{t("drawer_expected")}</span><span>{fmt(expected)}</span>
+              </div>
+            </div>
+
+            <div className="border border-amber-200 bg-amber-50 rounded-lg px-3 py-2 mb-4">
+              <div className="text-xs text-amber-800 mb-2">
+                Cash paid out today but not yet recorded? Add it here.
+              </div>
+              <div className="flex gap-2">
+                <input type="number" placeholder="Amount"
+                  className="w-28 border border-amber-200 rounded-lg px-2 py-1.5 text-sm"
+                  value={payoutAmt} onChange={(e) => setPayoutAmt(e.target.value)} />
+                <input type="text" placeholder="Reason"
+                  className="flex-1 border border-amber-200 rounded-lg px-2 py-1.5 text-sm"
+                  value={payoutWhy} onChange={(e) => setPayoutWhy(e.target.value)} />
+                <button type="button" onClick={recordPayout} disabled={saving}
+                  className="bg-amber-600 text-white rounded-lg px-3 py-1.5 text-sm disabled:opacity-50">
+                  Add
+                </button>
               </div>
             </div>
 
