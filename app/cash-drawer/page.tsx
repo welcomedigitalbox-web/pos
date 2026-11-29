@@ -104,8 +104,6 @@ export default function CashDrawerPage() {
       // touch the drawer
       // A sale can be settled two ways at once, so the split lines are what
       // gets counted, not the one word written on the sale.
-      // A sale can be settled two ways at once, so the split lines are what
-      // gets counted, not the one word written on the sale.
       const { data: sales } = await supabase
         .from("sales")
         .select("id, total, payment_method")
@@ -120,10 +118,18 @@ export default function CashDrawerPage() {
         .in("sale_id", saleIds.length ? saleIds : ["00000000-0000-0000-0000-000000000000"]);
       const lines = (payLines as any[]) || [];
 
+      // Sales taken before split tendering existed carry no lines of their
+      // own, so they still count under the one word written on the sale.
+      const hasLines = new Set(lines.map((l) => String(l.sale_id)));
+      const withoutLines = saleRows.filter((s) => !hasLines.has(String(s.id)));
+
       setCashSales(
         lines
           .filter((l) => (l.method_code || "").toLowerCase() === "cash")
-          .reduce((sum, l) => sum + Number(l.amount), 0)
+          .reduce((sum, l) => sum + Number(l.amount), 0) +
+        withoutLines
+          .filter((s) => (s.payment_method || "").toLowerCase() === "cash")
+          .reduce((sum, s) => sum + Number(s.total), 0)
       );
 
       // Every tender, not just cash — the till only holds cash, but the shift
@@ -133,6 +139,13 @@ export default function CashDrawerPage() {
         const m = (l.method_code || "unknown").toLowerCase();
         const cur = methodMap.get(m) || { sales: 0, refunds: 0, orders: 0 };
         cur.sales += Number(l.amount);
+        cur.orders += 1;
+        methodMap.set(m, cur);
+      }
+      for (const sale of withoutLines) {
+        const m = (sale.payment_method || "unknown").toLowerCase();
+        const cur = methodMap.get(m) || { sales: 0, refunds: 0, orders: 0 };
+        cur.sales += Number(sale.total);
         cur.orders += 1;
         methodMap.set(m, cur);
       }
