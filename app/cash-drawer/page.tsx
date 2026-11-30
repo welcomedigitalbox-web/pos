@@ -218,7 +218,38 @@ export default function CashDrawerPage() {
   const counted = Number(countedAmount || 0);
   const variance = counted - expected;
 
-  function printZReport(row: Session) {
+  async function printZReport(row: Session) {
+    // Figures are rebuilt for the shift being printed, so an old session
+    // reprints with the same numbers it closed on.
+    try {
+      const from = row.opened_at;
+      const to = row.closed_at || new Date().toISOString();
+      const { data: sv } = await supabase.from("sales")
+        .select("id, total, payment_method")
+        .eq("store_id", (row as any).store_id || storeId)
+        .gte("created_at", from).lt("created_at", to);
+      const sr = (sv as any[]) || [];
+      const ids = sr.map((x) => x.id);
+      const { data: pl } = await supabase.from("sale_payment_lines")
+        .select("sale_id, method_code, amount")
+        .in("sale_id", ids.length ? ids : ["00000000-0000-0000-0000-000000000000"]);
+      const ln = (pl as any[]) || [];
+      const seen = new Set(ln.map((l) => String(l.sale_id)));
+      const cash =
+        ln.filter((l) => (l.method_code || "").toLowerCase() === "cash")
+          .reduce((a2, l) => a2 + Number(l.amount), 0) +
+        sr.filter((x) => !seen.has(String(x.id)) && (x.payment_method || "").toLowerCase() === "cash")
+          .reduce((a2, x) => a2 + Number(x.total), 0);
+      const { data: mv } = await supabase.from("cash_movements")
+        .select("direction, amount").eq("session_id", row.id);
+      const mr = (mv as any[]) || [];
+      setZFigs({
+        cash,
+        refunds: 0,
+        inn: mr.filter((m) => m.direction === "in").reduce((a2, m) => a2 + Number(m.amount), 0),
+        out: mr.filter((m) => m.direction === "out").reduce((a2, m) => a2 + Number(m.amount), 0),
+      });
+    } catch {}
     setZReport(row);
     // Give the hidden report a tick to mount, then apply the till-roll size
     setTimeout(() => {
