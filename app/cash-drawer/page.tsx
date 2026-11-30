@@ -70,6 +70,9 @@ export default function CashDrawerPage() {
   const [closeNote, setCloseNote] = useState("");
   const [saving, setSaving] = useState(false);
   const [zReport, setZReport] = useState<Session | null>(null);
+  // The Z report prints after the till is reloaded, so the shift figures are
+  // kept as they stood at closing instead of read from live state.
+  const [zFigs, setZFigs] = useState<{ cash: number; refunds: number; inn: number; out: number } | null>(null);
 
   useEffect(() => {
     if (profile && !hasPermission(profile, "cash-drawer")) router.replace("/");
@@ -337,6 +340,7 @@ export default function CashDrawerPage() {
         actor: profile?.email,
       });
 
+      setZFigs({ cash: cashSales, refunds: cashRefunds, inn: movedIn, out: movedOut });
       showToast(t("drawer_closed"));
       if (confirm(t("drawer_printZConfirm"))) {
         printZReport({
@@ -589,19 +593,19 @@ export default function CashDrawerPage() {
             <span>{t("drawer_opening")}</span><span>{fmt(Number(zReport.opening_amount))}</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>{t("drawer_cashSales")}</span><span>+{fmt(cashSales)}</span>
+            <span>{t("drawer_cashSales")}</span><span>+{fmt(zFigs ? zFigs.cash : cashSales)}</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <span>{t("drawer_cashRefunds")}</span><span>-{fmt(cashRefunds)}</span>
+            <span>{t("drawer_cashRefunds")}</span><span>-{fmt(zFigs ? zFigs.refunds : cashRefunds)}</span>
           </div>
           {movedIn > 0 && (
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{t("drawer_in")}</span><span>+{fmt(movedIn)}</span>
+              <span>{t("drawer_in")}</span><span>+{fmt(zFigs ? zFigs.inn : movedIn)}</span>
             </div>
           )}
           {movedOut > 0 && (
             <div style={{ display: "flex", justifyContent: "space-between" }}>
-              <span>{t("drawer_out")}</span><span>-{fmt(movedOut)}</span>
+              <span>{t("drawer_out")}</span><span>-{fmt(zFigs ? zFigs.out : movedOut)}</span>
             </div>
           )}
           <div>--------------------------------</div>
