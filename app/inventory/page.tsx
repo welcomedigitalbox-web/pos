@@ -240,6 +240,8 @@ export default function InventoryPage() {
     return rows.filter((r) => {
       if (statusFilter === "in_stock" && r.stock_qty <= 0) return false;
       if (statusFilter === "out_of_stock" && r.stock_qty > 0) return false;
+      // Only the products that carry a reorder level, judged company-wide.
+      if (statusFilter === "reorder" && !reorderMap[r.product_id]?.low) return false; // reorder-filter
       if (statusFilter === "low") {
         const lv = reorderMap[r.product_id];
         if (lv ? !lv.low : !(r.stock_qty > 0 && r.stock_qty <= 5)) return false;
@@ -266,8 +268,9 @@ export default function InventoryPage() {
       salesValue: filtered.reduce((s, r) => s + r.salesValue, 0),
       value: filtered.reduce((s, r) => s + r.stockValue, 0),
       outOfStock: filtered.filter((r) => r.stock_qty <= 0).length,
+      reorder: filtered.filter((r) => reorderMap[r.product_id]?.low).length,
     }),
-    [filtered]
+    [filtered, reorderMap]
   );
 
   const locName = stores.find((s) => s.id === locId)?.name || locId;
@@ -322,6 +325,7 @@ export default function InventoryPage() {
           <option value="all">{t("warehouse_allStock")}</option>
           <option value="in_stock">{t("warehouse_inStock")}</option>
           <option value="low">{t("inventory_lowStock")}</option>
+          <option value="reorder">မှာရန် / Reorder</option>
           <option value="out_of_stock">{t("warehouse_outOfStock")}</option>
           <option value="expiring">{t("warehouse_expiringSoon")}</option>
           <option value="expired">{t("warehouse_expired")}</option>
@@ -363,6 +367,10 @@ export default function InventoryPage() {
         <div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("warehouse_outOfStock")}</div>
           <div className="text-xl font-bold mt-1 text-red-600">{totals.outOfStock}</div>
+        </div>
+        <div className="bg-white border border-slate-200 rounded-xl p-3">
+          <div className="text-xs text-slate-500 uppercase">မှာရန် / Reorder</div>
+          <div className="text-xl font-bold mt-1 text-amber-600">{totals.reorder}</div>
         </div>
       </div>}
 
