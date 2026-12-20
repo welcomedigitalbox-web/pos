@@ -300,6 +300,12 @@ export default function InventoryPage() {
 
         {!isStoreLocked && locId && stores.length > 1 && (
           <div className="flex flex-wrap items-center gap-1.5">
+            {/* all-locations-btn: one press to see every place at once. */}
+            <button type="button"
+              onClick={() => setAlsoIds(stores.filter((s) => s.id !== locId).map((s) => s.id))}
+              className="px-2.5 py-1.5 rounded-lg text-xs bg-slate-900 text-white">
+              အားလုံး / All
+            </button>
             {stores.filter((s) => s.id !== locId).map((s) => {
               const on = alsoIds.includes(s.id);
               return (
