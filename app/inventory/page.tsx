@@ -60,6 +60,7 @@ export default function InventoryPage() {
   // The main location is the one being worked on; these are the others whose
   // quantities are added into the balance.
   const [alsoIds, setAlsoIds] = useState<string[]>([]);
+  const [locPickerOpen, setLocPickerOpen] = useState(false);
   const [perLoc, setPerLoc] = useState<Record<string, Record<string, number>>>({});
 
   useEffect(() => {
@@ -288,40 +289,61 @@ export default function InventoryPage() {
       <p className="text-sm text-slate-500 mb-4">{title} · {t("inventory_subtitle")}</p>
 
       <div className="flex flex-wrap gap-2 mb-4">
+        {/* locPickerOpen: one picker for every place, instead of a select
+            plus a row of chips that nobody read as one control. */}
         {!isStoreLocked && (
-          <select className={"border rounded-lg px-3 py-2 text-sm " + (locId ? "border-slate-200" : "border-blue-500 ring-2 ring-blue-100")}
-            value={locId} onChange={(e) => setLocId(e.target.value)}>
-            {!locId && <option value="">{t("store_choose")}</option>}
-            {stores.map((s) => (
-              <option key={s.id} value={s.id}>{s.is_warehouse ? `🏭 ${s.name}` : s.name}</option>
-            ))}
-          </select>
-        )}
-
-        {!isStoreLocked && locId && stores.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            {/* all-locations-btn: one press to see every place at once. */}
-            <button type="button"
-              onClick={() => setAlsoIds(stores.filter((s) => s.id !== locId).map((s) => s.id))}
-              className="px-2.5 py-1.5 rounded-lg text-xs bg-slate-900 text-white">
-              အားလုံး / All
+          <div className="relative">
+            <button type="button" onClick={() => setLocPickerOpen(!locPickerOpen)}
+              className={"border rounded-lg px-3 py-2 text-sm text-left min-w-[200px] " +
+                (locId ? "border-slate-200" : "border-blue-500 ring-2 ring-blue-100")}>
+              {locId ? title : t("store_choose")}
+              <span className="float-right text-slate-400">▾</span>
             </button>
-            {stores.filter((s) => s.id !== locId).map((s) => {
-              const on = alsoIds.includes(s.id);
-              return (
-                <button key={s.id} type="button"
-                  onClick={() => setAlsoIds(on ? alsoIds.filter((x) => x !== s.id) : [...alsoIds, s.id])}
-                  className={`px-2.5 py-1.5 rounded-lg text-xs ${
-                    on ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-600"}`}>
-                  {on ? "✓ " : "+ "}{s.name}
-                </button>
-              );
-            })}
-            {alsoIds.length > 0 && (
-              <button type="button" onClick={() => setAlsoIds([])}
-                className="px-2 py-1.5 text-xs text-slate-500 underline">
-                only {locName}
-              </button>
+            {locPickerOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setLocPickerOpen(false)} />
+                <div className="absolute z-20 mt-1 w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-2">
+                  <div className="flex gap-2 px-1 pb-2 border-b border-slate-100 mb-1">
+                    <button type="button" className="text-xs text-blue-600"
+                      onClick={() => { const all = stores.map((x) => x.id);
+                        setLocId(all[0]); setAlsoIds(all.slice(1)); }}>
+                      အားလုံး / All
+                    </button>
+                    <button type="button" className="text-xs text-slate-500"
+                      onClick={() => setAlsoIds([])}>
+                      တစ်ခုတည်း / Only one
+                    </button>
+                  </div>
+                  <div className="max-h-72 overflow-y-auto">
+                    {stores.map((s) => {
+                      const on = s.id === locId || alsoIds.includes(s.id);
+                      return (
+                        <label key={s.id}
+                          className="flex items-center gap-2 px-2 py-1.5 text-sm rounded-lg hover:bg-slate-50 cursor-pointer">
+                          <input type="checkbox" checked={on} onChange={() => {
+                            if (!on) {
+                              if (!locId) setLocId(s.id);
+                              else setAlsoIds([...alsoIds.filter((x) => x !== s.id), s.id]);
+                              return;
+                            }
+                            // Unticking the main place promotes the next one,
+                            // because the table has to hang off something.
+                            if (s.id === locId) {
+                              const next = alsoIds[0];
+                              if (!next) return;
+                              setLocId(next);
+                              setAlsoIds(alsoIds.slice(1));
+                            } else {
+                              setAlsoIds(alsoIds.filter((x) => x !== s.id));
+                            }
+                          }} />
+                          <span>{s.is_warehouse ? `🏭 ${s.name}` : s.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}
