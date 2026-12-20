@@ -190,28 +190,36 @@ export default function InventoryPage() {
   // Two sheets: what the page shows, and a blank count sheet shaped exactly
   // like the opening-stock importer so a shop can fill the Qty column.
   function exportExcel() {
+    // The file carries the same columns the screen shows, one per place.
     const view = filtered.map((r) => ({
       Product: r.display_name,
       Barcode: r.sku || "",
+      "Supplier code": r.supplierCode || "",
       Available: r.stock_qty,
+      ...Object.fromEntries(shownLocs.map((id) =>
+        [stores.find((s) => s.id === id)?.name || id, perLoc[r.key]?.[id] || 0])),
       "Units Sold": r.soldQty,
       Price: r.price,
       ...(canSeeCost ? { "Stock Value": r.stockValue } : {}),
+      "Reorder level": reorderMap[r.product_id]?.level ?? "",
+      "To reorder": reorderMap[r.product_id]?.low ? "YES" : "",
       Expiry: r.nearestExpiry || "",
     }));
-    const count = filtered.map((r) => ({
+    // A count sheet per place, so each shop fills in its own rows.
+    const places = shownLocs.length ? shownLocs : [locId];
+    const count = places.flatMap((id) => filtered.map((r) => ({
       SKU: r.sku || "",
-      Store: locId,
+      Store: id,
       Qty: "",
       "Unit Cost": r.avg_cost || "",
       "Expiry Date": "",
       Product: r.display_name,
-    }));
+    })));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(view), "Inventory");
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(count), "Opening Stock");
     const day = new Date().toISOString().slice(0, 10);
-    XLSX.writeFile(wb, `inventory-${locId}-${day}.xlsx`);
+    XLSX.writeFile(wb, `inventory-${shownLocs.length ? "all" : locId}-${day}.xlsx`);
   }
 
   // The reorder level is judged on the whole company's stock, not on the
