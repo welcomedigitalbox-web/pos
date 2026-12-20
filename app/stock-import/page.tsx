@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../auth-context";
@@ -44,6 +44,11 @@ export default function StockImportPage() {
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [fileName, setFileName] = useState("");
+  const [log, setLog] = useState<{ id: string; created_at: string; created_by: string | null;
+    file_name: string | null; rows_sent: number; imported: number; failed: number;
+    qty_total: number; value_total: number; stores: string[] | null;
+    errors: { sku?: string; why?: string }[] | null }[]>([]);
+  const [openLog, setOpenLog] = useState<string | null>(null);
 
   useEffect(() => {
     supabase.from("stores").select("id,name").order("id")
@@ -125,13 +130,30 @@ export default function StockImportPage() {
       p_rows: good.map((r) => ({
         sku: r.sku, store: r.store, qty: r.qty, unit_cost: r.unit_cost, expiry: r.expiry,
       })),
+      p_file: fileName || null,
     });
     setBusy(false);
     if (error) return setMsg(error.message);
     const res = data as { imported: number; failed: number };
     setMsg(`${res.imported} imported${res.failed ? `, ${res.failed} failed` : ""}`);
     setRows([]);
+    loadLog();
   }
+
+  // Every import writes a row server-side, so the history is the record of
+  // what actually went in — not what this screen happened to show.
+  type LogRow = {
+    id: string; created_at: string; created_by: string | null; file_name: string | null;
+    rows_sent: number; imported: number; failed: number;
+    qty_total: number; value_total: number; stores: string[] | null;
+    errors: { sku?: string; why?: string }[] | null;
+  };
+  async function loadLog() {
+    const { data } = await supabase.from("stock_import_log")
+      .select("*").order("created_at", { ascending: false }).limit(20);
+    setLog((data as LogRow[]) || []);
+  }
+  useEffect(() => { loadLog(); }, []);
 
   if (pageBlocked) return null;
 
@@ -203,6 +225,73 @@ export default function StockImportPage() {
           </div>
         </>
       )}
+
+      {/* Import history: who ran what, when, and what was refused. */}
+      <div className="bg-white border border-slate-200 rounded-xl p-5 mt-5">
+        <div className="flex items-center justify-between mb-3">
+          <h2 className="font-medium text-sm">Import history</h2>
+          <button type="button" onClick={loadLog}
+            className="text-xs px-2 py-1 border border-slate-200 rounded-lg">Refresh</button>
+        </div>
+        {log.length === 0 && <p className="text-sm text-slate-400">Nothing imported yet.</p>}
+        {log.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-xs text-slate-500">
+                <tr className="text-left">
+                  <th className="py-1 pr-3">When</th>
+                  <th className="py-1 pr-3">Who</th>
+                  <th className="py-1 pr-3">File</th>
+                  <th className="py-1 pr-3 text-right">Sent</th>
+                  <th className="py-1 pr-3 text-right">In</th>
+                  <th className="py-1 pr-3 text-right">Failed</th>
+                  <th className="py-1 pr-3 text-right">Qty</th>
+                  <th className="py-1 pr-3 text-right">Value</th>
+                  <th className="py-1 pr-3">Stores</th>
+                </tr>
+              </thead>
+              <tbody>
+                {log.map((l) => (
+                  <Fragment key={l.id}>
+                    <tr className="border-t border-slate-100">
+                      <td className="py-1.5 pr-3 whitespace-nowrap">
+                        {new Date(l.created_at).toLocaleString()}
+                      </td>
+                      <td className="py-1.5 pr-3">{l.created_by || "-"}</td>
+                      <td className="py-1.5 pr-3">{l.file_name || "-"}</td>
+                      <td className="py-1.5 pr-3 text-right">{l.rows_sent}</td>
+                      <td className="py-1.5 pr-3 text-right text-green-700">{l.imported}</td>
+                      <td className="py-1.5 pr-3 text-right">
+                        {l.failed > 0 ? (
+                          <button type="button" className="text-red-600 underline"
+                            onClick={() => setOpenLog(openLog === l.id ? null : l.id)}>
+                            {l.failed}
+                          </button>
+                        ) : 0}
+                      </td>
+                      <td className="py-1.5 pr-3 text-right">{Number(l.qty_total).toLocaleString()}</td>
+                      <td className="py-1.5 pr-3 text-right">{Number(l.value_total).toLocaleString()}</td>
+                      <td className="py-1.5 pr-3 text-xs text-slate-500">
+                        {(l.stores || []).join(", ")}
+                      </td>
+                    </tr>
+                    {openLog === l.id && (
+                      <tr>
+                        <td colSpan={9} className="bg-slate-50 px-3 py-2 text-xs text-slate-600">
+                          {(l.errors || []).slice(0, 200).map((e, i) => (
+                            <div key={i}>{e.sku} — {e.why}</div>
+                          ))}
+                          {(l.errors || []).length > 200 && <div>…</div>}
+                        </td>
+                      </tr>
+                    )}
+                  </Fragment>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
