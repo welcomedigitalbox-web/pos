@@ -2,7 +2,10 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Bell, Gift } from "lucide-react";
+import {
+  Bell, Gift, ShoppingCart, Users, Package, Factory, Tag, BarChart3, Wrench,
+  Settings, Bot, User, MessageCircle, FileText, Wallet, Lock, Menu, type LucideIcon,
+} from "lucide-react";
 import { usePathname } from "next/navigation";
 import { useStore } from "./store-context";
 import { useAuth } from "./auth-context";
@@ -13,27 +16,27 @@ import { APP_URL, canAccess, type AppKey } from "@/lib/apps";
 
 type DeptKey = PageGroup | "admin";
 
-const DEPARTMENTS: { key: DeptKey; icon: string; labelKey: string }[] = [
-  { key: "sale", icon: "🛒", labelKey: "dept_sale" },
-  { key: "customer", icon: "👥", labelKey: "dept_customer" },
-  { key: "inventory", icon: "📦", labelKey: "dept_inventory" },
-  { key: "warehouse", icon: "🏭", labelKey: "dept_warehouse" },
-  { key: "merchandising", icon: "🏷️", labelKey: "dept_merchandising" },
-  { key: "reports", icon: "📊", labelKey: "dept_reports" },
-  { key: "setup", icon: "🧰", labelKey: "dept_setup" },
-  { key: "admin", icon: "⚙️", labelKey: "nav_admin" },
-  { key: "ai-agent", icon: "🤖", labelKey: "dept_aiAgent" },
-  { key: "profile", icon: "👤", labelKey: "dept_profile" },
+const DEPARTMENTS: { key: DeptKey; icon: LucideIcon; labelKey: string }[] = [
+  { key: "sale", icon: ShoppingCart, labelKey: "dept_sale" },
+  { key: "customer", icon: Users, labelKey: "dept_customer" },
+  { key: "inventory", icon: Package, labelKey: "dept_inventory" },
+  { key: "warehouse", icon: Factory, labelKey: "dept_warehouse" },
+  { key: "merchandising", icon: Tag, labelKey: "dept_merchandising" },
+  { key: "reports", icon: BarChart3, labelKey: "dept_reports" },
+  { key: "setup", icon: Wrench, labelKey: "dept_setup" },
+  { key: "admin", icon: Settings, labelKey: "nav_admin" },
+  { key: "ai-agent", icon: Bot, labelKey: "dept_aiAgent" },
+  { key: "profile", icon: User, labelKey: "dept_profile" },
 ];
 
 // The other Edu Baby House apps. They sign in off the same session, so these
 // are plain links — no second login on the way over. Each only shows for
 // someone whose department covers it, since landing on a "no access" page is
 // a worse answer than never seeing the icon.
-const SIBLING_APPS: { key: AppKey; icon: string; labelKey: string }[] = [
-  { key: "onlineorder", icon: "\u{1F4AC}", labelKey: "dept_onlineOrder" },
-  { key: "report", icon: "\u{1F4DD}", labelKey: "dept_dailyReport" },
-  { key: "finance", icon: "\u{1F4B0}", labelKey: "dept_finance" },
+const SIBLING_APPS: { key: AppKey; icon: LucideIcon; labelKey: string }[] = [
+  { key: "onlineorder", icon: MessageCircle, labelKey: "dept_onlineOrder" },
+  { key: "report", icon: FileText, labelKey: "dept_dailyReport" },
+  { key: "finance", icon: Wallet, labelKey: "dept_finance" },
 ];
 
 // How many things are sitting there waiting for this person to sign them off.
@@ -315,10 +318,10 @@ export default function Nav() {
             key={d.key}
             href={deptHref(d.key)}
             className={`w-16 flex flex-col items-center py-2 rounded-lg text-xs shrink-0 ${
-              activeDept === d.key ? "bg-blue-50 text-blue-600 font-semibold" : "text-slate-500"
+              activeDept === d.key ? "bg-slate-100 text-black font-semibold" : "text-slate-600 hover:text-black"
             }`}
           >
-            <span className="text-xl">{d.icon}</span>
+            <d.icon size={22} strokeWidth={1.5} />
             <span className="mt-0.5 text-[10px] leading-tight text-center px-0.5">{t(d.labelKey as any)}</span>
           </Link>
         ))}
@@ -332,7 +335,7 @@ export default function Nav() {
             href={APP_URL[a.key]}
             className="w-16 flex flex-col items-center py-2 rounded-lg text-xs shrink-0 text-slate-500 hover:bg-slate-50"
           >
-            <span className="text-xl">{a.icon}</span>
+            <a.icon size={22} strokeWidth={1.5} />
             <span className="mt-0.5 text-[10px] leading-tight text-center px-0.5">
               {t(a.labelKey as any)}
             </span>
@@ -346,9 +349,9 @@ export default function Nav() {
           <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button className="sm:hidden text-xl leading-none shrink-0" onClick={() => setMobileOpen(true)}>
-                ☰
+                <Menu size={22} strokeWidth={1.5} />
               </button>
-              <Link href="/" className="font-semibold text-base sm:text-lg truncate hover:text-blue-600">
+              <Link href="/" className="font-semibold text-base sm:text-lg truncate hover:text-black">
                 {t("appName")}
               </Link>
             </div>
@@ -356,7 +359,7 @@ export default function Nav() {
               {showStoreSelector &&
                 (isStoreLocked ? (
                   <span className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm bg-slate-50 text-slate-600">
-                    🔒 {stores.find((s) => s.id === storeId)?.name || storeId}
+                    <Lock size={12} className="inline -mt-0.5 mr-1" />{stores.find((s) => s.id === storeId)?.name || storeId}
                   </span>
                 ) : (
                   <select
