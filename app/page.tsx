@@ -24,13 +24,13 @@ const GROUPS: {
   Icon: LucideIcon;
   tint: string;
 }[] = [
-  { group: "sale", Icon: ShoppingCart, tint: "bg-slate-100 text-black" },
-  { group: "inventory", Icon: Package, tint: "bg-slate-100 text-black" },
-  { group: "merchandising", Icon: Tag, tint: "bg-slate-100 text-black" },
-  { group: "warehouse", Icon: Factory, tint: "bg-slate-100 text-black" },
-  { group: "reports", Icon: BarChart3, tint: "bg-slate-100 text-black" },
-  { group: "ai-agent", Icon: Bot, tint: "bg-slate-100 text-black" },
-  { group: "profile", Icon: User, tint: "bg-slate-100 text-black" },
+  { group: "sale", Icon: ShoppingCart, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "inventory", Icon: Package, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "merchandising", Icon: Tag, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "warehouse", Icon: Factory, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "reports", Icon: BarChart3, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "ai-agent", Icon: Bot, tint: "bg-blue-600/10 text-blue-600" },
+  { group: "profile", Icon: User, tint: "bg-blue-600/10 text-blue-600" },
 ];
 
 export default function HomePage() {

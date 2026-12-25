@@ -84,3 +84,32 @@ body {
 @media print {
   aside, .no-print { display: none !important; }
 }
+
+/* ============================================
+   Glass look: soft blue backdrop, frosted white panels.
+   Screen only, so receipts and labels still print flat.
+   ============================================ */
+@media screen {
+  body {
+    background: linear-gradient(135deg, #dbeafe 0%, #eef2ff 45%, #e0f2fe 100%) fixed;
+  }
+  .bg-white:not(input):not(select):not(textarea):not(button) {
+    background-color: rgba(255, 255, 255, 0.62) !important;
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    backdrop-filter: blur(14px) saturate(160%);
+  }
+  .bg-white.border,
+  .border-slate-200 {
+    border-color: rgba(255, 255, 255, 0.7) !important;
+  }
+  aside.bg-white {
+    box-shadow: 0 0 30px rgba(59, 130, 246, 0.10);
+  }
+  .rounded-2xl.bg-white,
+  .rounded-xl.bg-white {
+    box-shadow: 0 8px 28px rgba(30, 64, 175, 0.08);
+  }
+  input, select, textarea {
+    background-color: rgba(255, 255, 255, 0.85);
+  }
+}

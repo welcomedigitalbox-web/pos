@@ -318,7 +318,7 @@ export default function Nav() {
             key={d.key}
             href={deptHref(d.key)}
             className={`w-16 flex flex-col items-center py-2 rounded-lg text-xs shrink-0 ${
-              activeDept === d.key ? "bg-slate-100 text-black font-semibold" : "text-slate-600 hover:text-black"
+              activeDept === d.key ? "bg-blue-600/10 text-blue-700 font-semibold" : "text-blue-600/80 hover:text-blue-700"
             }`}
           >
             <d.icon size={22} strokeWidth={1.5} />
@@ -352,7 +352,7 @@ export default function Nav() {
                 <Menu size={22} strokeWidth={1.5} />
               </button>
               <Link href="/" className="font-semibold text-base sm:text-lg truncate">
-                <span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EDU</span><span className="text-blue-600 font-bold">Business</span></span>
+                <span className="inline-flex flex-col leading-tight"><span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EDU</span><span className="text-blue-600 font-bold">Business</span></span><span className="text-[10px] font-normal text-slate-400 mt-0.5">Developed By Thukha</span></span>
               </Link>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

@@ -17,13 +17,12 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en">
-      <body className="bg-slate-50 text-slate-900">
+      <body className="text-slate-900">
         <LanguageProvider>
           <AuthProvider>
             <StoreProvider>
               <Nav />
               <main className="sm:ml-20 px-4 sm:px-6 pb-16 overflow-x-hidden">{children}</main>
-              <footer className="sm:ml-20 pb-6 text-center text-xs text-slate-400">Developed By Thukha</footer>
             </StoreProvider>
           </AuthProvider>
         </LanguageProvider>
