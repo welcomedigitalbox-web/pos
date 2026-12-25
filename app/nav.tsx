@@ -308,7 +308,7 @@ export default function Nav() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-screen z-50 sm:z-30 bg-white border-r border-slate-200 flex flex-col items-center py-3 gap-1 overflow-y-auto transition-transform duration-200 w-20 ${
+        className={`fixed top-0 left-0 h-screen z-50 sm:z-30 bg-white border-r border-slate-200 flex flex-col items-stretch py-3 gap-0.5 overflow-y-auto transition-transform duration-200 w-56 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full sm:translate-x-0"
         }`}
       >
@@ -317,34 +317,32 @@ export default function Nav() {
           <Link
             key={d.key}
             href={deptHref(d.key)}
-            className={`w-[72px] flex flex-col items-center py-1.5 text-xs shrink-0 ${
-              activeDept === d.key ? "text-blue-700 font-semibold" : "text-blue-600/80 hover:text-blue-700"
+            className={`flex items-center gap-3 px-5 py-2.5 text-sm shrink-0 border-l-[3px] ${
+              activeDept === d.key ? "border-blue-600 bg-blue-600/10 text-blue-700 font-semibold" : "border-transparent text-slate-700 hover:bg-slate-50 hover:text-blue-700"
             }`}
           >
-            <span className={`px-3 py-1 rounded-full transition ${activeDept === d.key ? "bg-blue-600/15" : ""}`}><d.icon size={20} strokeWidth={1.5} /></span>
-            <span className="mt-0.5 text-[10px] leading-tight text-center px-0.5">{t(d.labelKey as any)}</span>
+            <d.icon size={20} strokeWidth={1.5} className="text-blue-600 shrink-0" />
+            <span className="leading-tight">{t(d.labelKey as any)}</span>
           </Link>
         ))}
 
         {visibleApps.length > 0 && (
-          <div className="w-10 border-t border-slate-200 my-1.5 shrink-0" />
+          <div className="mx-5 border-t border-slate-200 my-2 shrink-0" />
         )}
         {visibleApps.map((a) => (
           <a
             key={a.key}
             href={APP_URL[a.key]}
-            className="w-16 flex flex-col items-center py-2 rounded-lg text-xs shrink-0 text-slate-500 hover:bg-slate-50"
+            className="flex items-center gap-3 px-5 py-2.5 text-sm shrink-0 border-l-[3px] border-transparent text-slate-700 hover:bg-slate-50 hover:text-blue-700"
           >
-            <a.icon size={22} strokeWidth={1.5} />
-            <span className="mt-0.5 text-[10px] leading-tight text-center px-0.5">
-              {t(a.labelKey as any)}
-            </span>
+            <a.icon size={20} strokeWidth={1.5} className="text-blue-600 shrink-0" />
+            <span className="leading-tight">{t(a.labelKey as any)}</span>
           </a>
         ))}
       </aside>
 
       {/* Top bar + sub-page header */}
-      <div className="sm:ml-20">
+      <div className="sm:ml-56">
         <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
           <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
