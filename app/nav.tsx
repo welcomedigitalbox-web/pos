@@ -317,11 +317,11 @@ export default function Nav() {
           <Link
             key={d.key}
             href={deptHref(d.key)}
-            className={`w-16 flex flex-col items-center py-2 rounded-lg text-xs shrink-0 ${
-              activeDept === d.key ? "bg-blue-600/10 text-blue-700 font-semibold" : "text-blue-600/80 hover:text-blue-700"
+            className={`w-[72px] flex flex-col items-center py-1.5 text-xs shrink-0 ${
+              activeDept === d.key ? "text-blue-700 font-semibold" : "text-blue-600/80 hover:text-blue-700"
             }`}
           >
-            <d.icon size={22} strokeWidth={1.5} />
+            <span className={`px-3 py-1 rounded-full transition ${activeDept === d.key ? "bg-blue-600/15" : ""}`}><d.icon size={20} strokeWidth={1.5} /></span>
             <span className="mt-0.5 text-[10px] leading-tight text-center px-0.5">{t(d.labelKey as any)}</span>
           </Link>
         ))}
