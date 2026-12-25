@@ -59,7 +59,7 @@ export default function HomePage() {
   if (!profile) return null;
 
   return (
-    <div className="pt-6 max-w-4xl mx-auto">
+    <div className="pt-6">
 
       {/* An office account belongs to no branch. Until one is picked, every
           page would quietly read nothing, so say so here instead. */}
@@ -87,7 +87,7 @@ export default function HomePage() {
         <p className="text-sm text-slate-500 mt-1">{t("home_subtitle")}</p>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
         {tiles.map(({ group, Icon, tint, pages }) => (
           <button
             key={group}

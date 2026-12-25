@@ -107,3 +107,13 @@ body {
     background-color: rgba(255, 255, 255, 0.85);
   }
 }
+
+/* Wide like Finance: a page's own outer wrapper no longer caps its width
+   or centres itself in a narrow column. Dialogs sit deeper and are untouched. */
+@media screen {
+  main > [class*="max-w-"] {
+    max-width: none !important;
+    margin-left: 0 !important;
+    margin-right: 0 !important;
+  }
+}
