@@ -6,7 +6,7 @@ import { AuthProvider } from "./auth-context";
 import { LanguageProvider } from "./language-context";
 
 export const metadata: Metadata = {
-  title: "POS MVP",
+  title: "EDU Business",
   description: "POS system for Edu Baby House",
 };
 
@@ -23,6 +23,7 @@ export default function RootLayout({
             <StoreProvider>
               <Nav />
               <main className="sm:ml-20 px-4 sm:px-6 pb-16 overflow-x-hidden">{children}</main>
+              <footer className="sm:ml-20 pb-6 text-center text-xs text-slate-400">Developed By Thukha</footer>
             </StoreProvider>
           </AuthProvider>
         </LanguageProvider>

@@ -351,8 +351,8 @@ export default function Nav() {
               <button className="sm:hidden text-xl leading-none shrink-0" onClick={() => setMobileOpen(true)}>
                 <Menu size={22} strokeWidth={1.5} />
               </button>
-              <Link href="/" className="font-semibold text-base sm:text-lg truncate hover:text-black">
-                {t("appName")}
+              <Link href="/" className="font-semibold text-base sm:text-lg truncate">
+                <span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EDU</span><span className="text-blue-600 font-bold">Business</span></span>
               </Link>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
