@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 function fmt(n: number) {
   return n.toLocaleString();
 }
@@ -42,6 +43,30 @@ export type ReceiptData = {
   customerName: string;
   cashierEmail: string;
 };
+
+// Burmese has no spaces, so a long footer breaks wherever it likes and can
+// leave a lone closing particle (ရှင်) on the next line. Each line keeps its
+// last three segments together; the rest still wraps normally.
+function footerLines(text: string) {
+  const Seg = (Intl as unknown as {
+    Segmenter?: new (l: string, o: { granularity: string }) => { segment(s: string): Iterable<{ segment: string }> };
+  }).Segmenter;
+  return text.split("\n").map((line, i) => {
+    let body: ReactNode = line;
+    if (Seg && line) {
+      const parts = Array.from(new Seg("my", { granularity: "word" }).segment(line)).map((x) => x.segment);
+      if (parts.length > 3) {
+        body = (
+          <>
+            {parts.slice(0, -3).join("")}
+            <span style={{ whiteSpace: "nowrap" }}>{parts.slice(-3).join("")}</span>
+          </>
+        );
+      }
+    }
+    return <div key={i}>{body || "\u00A0"}</div>;
+  });
+}
 
 const RULE = { borderTop: "1px solid #000", margin: "10px 0" };
 const ROW = { display: "flex", justifyContent: "space-between", gap: 12 };
@@ -214,8 +239,8 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
         </>
       )}
 
-      <div style={{ textAlign: "center", marginTop: 16, fontSize: 11, whiteSpace: "pre-line", ...MUTED }}>
-        {String(data.footerText || "Thank you!").replace(/\\n|\/n/g, "\n").replace(/[ \t]+(ရှင်|ရှင့်|ခင်ဗျာ|ဗျာ)(?=["”\s]*$)/g, "\u00A0$1")}
+      <div style={{ textAlign: "center", marginTop: 16, fontSize: 11, ...MUTED }}>
+        {footerLines(String(data.footerText || "Thank you!").replace(/\\n|\/n/g, "\n").replace(/[ \t]+(ရှင်|ရှင့်|ခင်ဗျာ|ဗျာ)(?=["”\s]*$)/g, "\u00A0$1"))}
       </div>
     </div>
   );
