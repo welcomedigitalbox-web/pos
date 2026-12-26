@@ -343,6 +343,9 @@ export default function CashDrawerPage() {
   async function closeDrawer() {
     if (!session) return;
     if (countedAmount.trim() === "") return showToast(t("drawer_countRequired"));
+    // Amount or reason typed but never added would silently show up as a variance
+    if (payoutAmt.trim() !== "" || payoutWhy.trim() !== "")
+      return showToast("Press Add first (Cash paid out), or clear Amount and Reason");
     // A gap either way needs explaining, not just a shortfall
     if (Math.abs(variance) > 0.5 && !closeNote.trim())
       return showToast(t("drawer_varianceNoteRequired"));
