@@ -148,6 +148,7 @@ export default function POSPage() {
   const [note, setNote] = useState("");
   // Shops settle in notes; the cashier says what to round to.
   const [roundTo, setRoundTo] = useState("");
+  const [roundOff, setRoundOff] = useState("");
   const [lineRaw, setLineRaw] = useState<Record<string, string>>({});
   const [lineMode, setLineMode] = useState<Record<string, string>>({});
 
@@ -409,6 +410,7 @@ export default function POSPage() {
     setCreditSale(false);
     setPaidNow("");
     setRoundTo("");
+    setRoundOff("");
     setSplitting(false);
     setSplitLines([]);
     setNote("");
@@ -844,8 +846,12 @@ export default function POSPage() {
   const vatAmount = (afterDiscount * vatPercentNum) / 100;
   const beforeRounding = afterDiscount + vatAmount;
   const roundToNum = Math.min(Math.max(Number(roundTo) || 0, 0), 100000);
+  // Round off: money the cashier takes off the bill by hand, down only. The
+  // server enforces the shop's limit.
+  const roundOffNum =
+    roundToNum > 0 ? 0 : Math.min(Math.max(Math.floor(Number(roundOff) || 0), 0), Math.floor(beforeRounding));
   const grandTotal =
-    roundToNum > 0 ? Math.round(beforeRounding / roundToNum) * roundToNum : beforeRounding;
+    roundToNum > 0 ? Math.round(beforeRounding / roundToNum) * roundToNum : beforeRounding - roundOffNum;
   const roundingAdj = grandTotal - beforeRounding;
 
 
@@ -959,6 +965,7 @@ export default function POSPage() {
           approval_request: approvalRequest,
           vat_percent: vatPercentNum,
           round_to: roundToNum,
+          round_off: roundOffNum,
           amount_received: splitting ? grandTotal : (isCashMethod ? amountReceivedNum : grandTotal),
           advance_payment: creditSale ? paidNowNum : (isCodMethod ? advancePaymentNum : 0),
           note: note.trim() || null,
@@ -1570,6 +1577,20 @@ export default function POSPage() {
                   onChange={(e) => setRoundTo(e.target.value)}
                 />
               </div>
+            </div>
+
+            {/* Round off: money taken off the bill by hand */}
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label className="text-xs text-slate-500">Round off (&minus;)</label>
+              <input
+                type="number"
+                min={0}
+                disabled={roundToNum > 0}
+                className="w-28 border border-slate-200 rounded px-2 py-1 text-xs text-right disabled:bg-slate-50"
+                placeholder="0"
+                value={roundOff}
+                onChange={(e) => setRoundOff(e.target.value)}
+              />
             </div>
 
             {/* Totals */}
