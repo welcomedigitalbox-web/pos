@@ -20,6 +20,47 @@ function errText(err: unknown) {
   return String(err);
 }
 
+const BILL_BUCKET = "po-docs";
+const MAX_BILL_MB = 10;
+
+// Returns the names of the files that did not make it.
+async function uploadBillFiles(invoiceId: string, files: File[]): Promise<string[]> {
+  const failed: string[] = [];
+  for (const f of files) {
+    try {
+      if (f.size > MAX_BILL_MB * 1024 * 1024) throw new Error("File too large");
+      const safe = f.name.replace(/[^A-Za-z0-9._-]+/g, "_");
+      const path = `bills/${invoiceId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safe}`;
+      const { error: upErr } = await supabase.storage
+        .from(BILL_BUCKET)
+        .upload(path, f, { contentType: f.type || "application/octet-stream" });
+      if (upErr) throw upErr;
+      const { error } = await supabase.from("purchase_invoice_files").insert({
+        invoice_id: invoiceId,
+        file_path: path,
+        file_name: f.name,
+        content_type: f.type || null,
+        size_bytes: f.size,
+      });
+      if (error) {
+        await supabase.storage.from(BILL_BUCKET).remove([path]);
+        throw error;
+      }
+    } catch {
+      failed.push(f.name);
+    }
+  }
+  return failed;
+}
+
+// The bucket is private, so a file opens through a link that expires.
+async function openBillFile(path: string) {
+  const w = window.open("", "_blank");
+  const { data } = await supabase.storage.from(BILL_BUCKET).createSignedUrl(path, 3600);
+  if (data?.signedUrl && w) w.location.href = data.signedUrl;
+  else if (w) w.close();
+}
+
 function fmt(n: number) {
   return Math.round(Number(n) || 0).toLocaleString() + " MMK";
 }
@@ -114,6 +155,8 @@ function PurchaseInvoicesInner() {
   const [note, setNote] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [saving, setSaving] = useState(false);
+  const [billFiles, setBillFiles] = useState<File[]>([]);
+  const [savedFiles, setSavedFiles] = useState<{ id: string; file_path: string; file_name: string }[]>([]);
 
   useEffect(() => {
     if (profile && !hasPermission(profile, "purchase-orders")) router.replace("/");
@@ -190,6 +233,8 @@ function PurchaseInvoicesInner() {
     setTaxPercent("0");
     setNote("");
     setLines([]);
+    setBillFiles([]);
+    setSavedFiles([]);
     setForm(true);
   }
 
@@ -236,6 +281,13 @@ function PurchaseInvoicesInner() {
       }))
     );
     setNote("");
+    setBillFiles([]);
+    const { data: bf } = await supabase
+      .from("purchase_invoice_files")
+      .select("id,file_path,file_name")
+      .eq("invoice_id", b.id)
+      .order("created_at");
+    setSavedFiles((bf as { id: string; file_path: string; file_name: string }[]) || []);
     const { data } = await supabase
       .from("purchase_invoice_items")
       .select("*")
@@ -269,6 +321,21 @@ function PurchaseInvoicesInner() {
   const total = subtotal + taxAmount + chargesTotal;
 
   async function save(thenSubmit: boolean) {
+    if (thenSubmit) {
+      if (!invoiceNo.trim()) return showToast("❌ Enter the supplier's bill number first");
+      if (savedFiles.length + billFiles.length === 0) {
+        let ok = false;
+        if (poId) {
+          const { count } = await supabase
+            .from("po_documents")
+            .select("id", { count: "exact", head: true })
+            .eq("po_id", poId)
+            .eq("kind", "invoice");
+          ok = (count || 0) > 0;
+        }
+        if (!ok) return showToast("❌ Add a photo or PDF of the supplier's bill first");
+      }
+    }
     setSaving(true);
     try {
       const { data, error } = await supabase.rpc("save_purchase_invoice", {
@@ -303,6 +370,15 @@ function PurchaseInvoicesInner() {
       });
       if (error) throw error;
       const id = data as string;
+      if (billFiles.length > 0) {
+        const failed = await uploadBillFiles(id, billFiles);
+        if (failed.length > 0) {
+          showToast("❌ Saved as a draft, but these files did not upload: " + failed.join(", "));
+          setForm(false);
+          await load();
+          return;
+        }
+      }
       if (thenSubmit) {
         const { error: subErr } = await supabase.rpc("submit_purchase_invoice", {
           p_id: id,
@@ -699,6 +775,39 @@ function PurchaseInvoicesInner() {
                 >
                   Add
                 </button>
+              </div>
+            </div>
+
+            <div className="border border-slate-200 rounded-lg px-3 py-2 mb-4">
+              <label className="text-sm text-slate-600">Photo or PDF of the supplier&rsquo;s bill *</label>
+              {savedFiles.length > 0 && (
+                <div className="flex flex-wrap gap-2 mt-2">
+                  {savedFiles.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => openBillFile(f.file_path)}
+                      className="border border-slate-200 rounded-lg px-2 py-1 text-xs bg-white hover:border-blue-300"
+                    >
+                      📎 {f.file_name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <input
+                type="file"
+                multiple
+                accept="image/*,application/pdf"
+                onChange={(e) => setBillFiles(Array.from(e.target.files || []))}
+                className="block text-sm mt-2"
+              />
+              {billFiles.length > 0 && (
+                <div className="text-xs text-slate-500 mt-1">
+                  {billFiles.length} file(s) ready: {billFiles.map((f) => f.name).join(", ")}
+                </div>
+              )}
+              <div className="text-xs text-slate-400 mt-1">
+                Required before the bill can go to finance.
               </div>
             </div>
 

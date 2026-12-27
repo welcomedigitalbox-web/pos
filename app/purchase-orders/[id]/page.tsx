@@ -52,6 +52,7 @@ export default function PoDetailPage() {
   // photo of the delivery note. Kept with the order so a figure questioned
   // months later can be answered with the document it came from.
   const [docs, setDocs] = useState<any[]>([]);
+  const [hasBill, setHasBill] = useState(true);
   const [docKind, setDocKind] = useState("invoice");
   const [docTitle, setDocTitle] = useState("");
   const [docFile, setDocFile] = useState<File | null>(null);
@@ -232,6 +233,12 @@ export default function PoDetailPage() {
       .eq("po_id", id)
       .order("created_at", { ascending: false });
     setDocs((docData as any[]) || []);
+    const { count: billCount } = await supabase
+      .from("purchase_invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("po_id", id)
+      .neq("status", "rejected");
+    setHasBill((billCount || 0) > 0);
 
     const { data: logData } = await supabase
       .from("activity_log")
@@ -682,7 +689,7 @@ export default function PoDetailPage() {
         {/* Straight to the bill with this order already picked: the lines are
             filled in, and only what the supplier charged differently needs
             touching. */}
-        {items.some((i) => i.received_qty > 0) && (
+        {po.status !== "draft" && po.status !== "cancelled" && (
           <Link
             href={`/purchase-invoices?po=${id}`}
             className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-medium print:hidden"
@@ -692,6 +699,19 @@ export default function PoDetailPage() {
         )}
         <span className="text-xs text-slate-400 self-center ml-1">{t("po_autoSaveNote")}</span>
       </div>
+
+      {!hasBill && po.status !== "draft" && po.status !== "cancelled" && (
+        <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden flex flex-wrap items-center gap-3">
+          <span className="font-medium">Supplier bill not filed yet.</span>
+          <span>Finance cannot pay this order until the supplier&apos;s bill number and a photo of the bill are sent.</span>
+          <Link
+            href={`/purchase-invoices?po=${id}`}
+            className="ml-auto px-3 py-1.5 bg-red-600 text-white rounded-lg font-medium"
+          >
+            Create supplier bill
+          </Link>
+        </div>
+      )}
 
       {/* Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
