@@ -287,12 +287,22 @@ export default function ProductsPage() {
     <div className="pt-4">
       <div className="flex justify-between items-center mb-3">
         <h2 className="font-semibold text-lg">{t("products_title")}</h2>
-        <Link
-          href="/products/new"
-          className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg font-medium"
-        >
-          {t("products_addNew")}
-        </Link>
+        <div className="flex items-center gap-2">
+          {hasPermission(profile, "product-import") && (
+            <Link
+              href="/product-import"
+              className="border border-slate-300 text-slate-700 text-sm px-4 py-2 rounded-lg font-medium"
+            >
+              Import file
+            </Link>
+          )}
+          <Link
+            href="/products/new"
+            className="bg-blue-600 text-white text-sm px-4 py-2 rounded-lg font-medium"
+          >
+            {t("products_addNew")}
+          </Link>
+        </div>
       </div>
 
       <div className="flex items-center gap-2 mb-3">
