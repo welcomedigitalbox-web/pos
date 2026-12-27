@@ -41,6 +41,19 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
       .limit(20);
     setMine((data as unknown as Req[]) || []);
   }
+  // What is left of that person's cash advance, so nobody pays out more than they hold.
+  const [bal, setBal] = useState<number | null>(null);
+  useEffect(() => {
+    setBal(null);
+    const name = staff.trim();
+    if (source !== "staff" || name.length < 2) return;
+    const h = setTimeout(async () => {
+      const { data } = await supabase.from("fin_staff_advance_balance").select("balance").ilike("staff", name).limit(1);
+      const v = (data as { balance: number }[] | null)?.[0]?.balance;
+      setBal(v === undefined ? null : Number(v));
+    }, 400);
+    return () => clearTimeout(h);
+  }, [staff, source]);
   useEffect(() => { loadMine(); }, []);
 
   async function save() {
@@ -94,12 +107,13 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
         <label className="text-sm text-slate-600">Paid by</label>
         <select className={box} value={source} onChange={(e) => setSource(e.target.value)}>
           <option value="staff">My cash advance</option>
-          <option value="cash">Company cash</option>
-          <option value="bank">Bank transfer</option>
+          <option value="cash">Company cash (from the cash box)</option>
+          <option value="bank">Bank transfer (company account)</option>
         </select>
         {source === "staff" && (<>
           <label className="text-sm text-slate-600">Whose advance? (name)</label>
           <input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />
+          {bal !== null && (<div className={"text-xs -mt-2 mb-3 " + (Number(amount) > bal ? "text-red-600" : "text-slate-500")}>Advance left: {Math.round(bal).toLocaleString()} MMK{Number(amount) > bal ? " · this is more than the advance" : ""}</div>)}
         </>)}
         <label className="text-sm text-slate-600">Note</label>
         <input className={box} value={note} onChange={(e) => setNote(e.target.value)} />
