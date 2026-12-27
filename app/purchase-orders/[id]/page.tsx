@@ -689,7 +689,7 @@ export default function PoDetailPage() {
         {/* Straight to the bill with this order already picked: the lines are
             filled in, and only what the supplier charged differently needs
             touching. */}
-        {po.status !== "draft" && po.status !== "cancelled" && (
+        {items.some((i) => i.received_qty > 0) && (
           <Link
             href={`/purchase-invoices?po=${id}`}
             className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-medium print:hidden"
@@ -700,9 +700,9 @@ export default function PoDetailPage() {
         <span className="text-xs text-slate-400 self-center ml-1">{t("po_autoSaveNote")}</span>
       </div>
 
-      {!hasBill && po.status !== "draft" && po.status !== "cancelled" && (
+      {!hasBill && items.some((i) => i.received_qty > 0) && po.status !== "cancelled" && (
         <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 print:hidden flex flex-wrap items-center gap-3">
-          <span className="font-medium">Supplier bill not filed yet.</span>
+          <span className="font-medium">Goods received, supplier bill not filed yet.</span>
           <span>Finance cannot pay this order until the supplier&apos;s bill number and a photo of the bill are sent.</span>
           <Link
             href={`/purchase-invoices?po=${id}`}
