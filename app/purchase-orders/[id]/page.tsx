@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
+import DepositRequest from "../../purchase-invoices/deposit-request";
 import {
   supabase, SellableItem, PurchaseOrder, PurchaseOrderItem, PoPayment, PoStatus,
   ActivityLog, fetchSellableItems, logActivity, describeError,
@@ -62,6 +63,7 @@ export default function PoDetailPage() {
   const [units, setUnits] = useState<{ code: string; name: string; factor: number; is_base: boolean }[]>([]);
   const [uomCode, setUomCode] = useState("");
   const [toast, setToast] = useState("");
+  const [showDep, setShowDep] = useState(false);
 
   // add-item form
   const [itemKey, setItemKey] = useState("");
@@ -697,6 +699,7 @@ export default function PoDetailPage() {
             🧾 {t("po_makeBill")}
           </Link>
         )}
+        {po.status !== "draft" && po.status !== "cancelled" && po.supplier_id && (<button onClick={() => setShowDep(true)} className="px-3 py-1.5 border border-slate-300 rounded-lg text-sm font-medium print:hidden">+ Deposit request</button>)}
         <span className="text-xs text-slate-400 self-center ml-1">{t("po_autoSaveNote")}</span>
       </div>
 
@@ -1495,6 +1498,8 @@ export default function PoDetailPage() {
           </div>
         </div>
       )}
+
+      {showDep && po.supplier_id && (<DepositRequest suppliers={[{ id: po.supplier_id, name: supplierName }]} pos={[{ id: po.id, po_number: po.po_number, supplier_id: po.supplier_id }]} fixed={{ po_id: po.id, supplier_id: po.supplier_id }} onClose={() => setShowDep(false)} onDone={showToast} />)}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm z-50">

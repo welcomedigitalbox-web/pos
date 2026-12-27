@@ -8,7 +8,6 @@ import { useAuth } from "../auth-context";
 import { useStore } from "../store-context";
 import { hasPermission } from "../permissions";
 import { useRouter } from "next/navigation";
-import DepositRequest from "./deposit-request";
 
 // Supabase hands back a plain object, so String() on it prints "[object Object]"
 // and the cashier learns nothing. Pull the real message out.
@@ -130,7 +129,6 @@ function PurchaseInvoicesInner() {
   const [tab, setTab] = useState<"open" | "approved" | "rejected">("open");
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState("");
-  const [showDep, setShowDep] = useState(false);
 
   const [form, setForm] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
@@ -433,7 +431,7 @@ function PurchaseInvoicesInner() {
             {k === "open" ? "Draft & waiting" : k === "approved" ? "Approved" : "Turned down"}
           </button>
         ))}
-        <button onClick={() => setShowDep(true)} className="ml-auto border border-slate-200 text-sm px-3 py-1.5 rounded-lg font-medium">+ Deposit request</button><span className="text-sm text-slate-500">{bills.length}</span>
+        <span className="ml-auto text-sm text-slate-500">{bills.length}</span>
       </div>
 
       <div className="bg-white border border-slate-200 rounded-xl overflow-x-auto">
@@ -838,8 +836,6 @@ function PurchaseInvoicesInner() {
           </div>
         </div>
       )}
-
-      {showDep && <DepositRequest suppliers={suppliers} pos={pos} onClose={() => setShowDep(false)} onDone={showToast} />}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm z-50 max-w-md text-center">

@@ -18,11 +18,11 @@ function errMsg(e: unknown) {
 // Money handed to a supplier before the bill exists. Merchandising files it
 // here with the receipt photo; finance confirms it and only then does it hit
 // the books.
-export default function DepositRequest({ suppliers, pos, onClose, onDone }: {
-  suppliers: Sup[]; pos: Po[]; onClose: () => void; onDone: (m: string) => void;
+export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone }: {
+  suppliers: Sup[]; pos: Po[]; fixed?: { po_id: string; supplier_id: string }; onClose: () => void; onDone: (m: string) => void;
 }) {
-  const [supplier, setSupplier] = useState("");
-  const [po, setPo] = useState("");
+  const [supplier, setSupplier] = useState(fixed?.supplier_id || "");
+  const [po, setPo] = useState(fixed?.po_id || "");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [source, setSource] = useState("staff");
@@ -74,13 +74,13 @@ export default function DepositRequest({ suppliers, pos, onClose, onDone }: {
         <h3 className="text-lg font-semibold mb-1">Deposit request</h3>
         <p className="text-xs text-slate-500 mb-4">Money already given to a supplier before their bill. Finance checks the receipt and confirms it.</p>
         <label className="text-sm text-slate-600">Supplier</label>
-        <select className={box} value={supplier} onChange={(e) => { setSupplier(e.target.value); setPo(""); }}>
+        <select className={box} disabled={!!fixed} value={supplier} onChange={(e) => { setSupplier(e.target.value); setPo(""); }}>
           <option value="">Choose…</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
         {supplier && ordersOf.length > 0 && (<>
           <label className="text-sm text-slate-600">Order (optional)</label>
-          <select className={box} value={po} onChange={(e) => setPo(e.target.value)}>
+          <select className={box} disabled={!!fixed} value={po} onChange={(e) => setPo(e.target.value)}>
             <option value="">No order</option>
             {ordersOf.map((p) => <option key={p.id} value={p.id}>{p.po_number}</option>)}
           </select>
