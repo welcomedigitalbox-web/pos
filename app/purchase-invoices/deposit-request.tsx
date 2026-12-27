@@ -25,7 +25,7 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
   const [po, setPo] = useState(fixed?.po_id || "");
   const [amount, setAmount] = useState("");
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
-  const [source, setSource] = useState("staff");
+  const source = "staff";
   const [staff, setStaff] = useState("");
   const [note, setNote] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -104,14 +104,8 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
           <div className="flex-1"><label className="text-sm text-slate-600">Date</label>
             <input type="date" className={box} value={date} onChange={(e) => setDate(e.target.value)} /></div>
         </div>
-        <label className="text-sm text-slate-600">Paid by</label>
-        <select className={box} value={source} onChange={(e) => setSource(e.target.value)}>
-          <option value="staff">My cash advance</option>
-          <option value="cash">Company cash (from the cash box)</option>
-          <option value="bank">Bank transfer (company account)</option>
-        </select>
-        {source === "staff" && (<>
-          <label className="text-sm text-slate-600">Whose advance? (name)</label>
+        {(<>
+          <label className="text-sm text-slate-600">Whose cash advance? (name)</label>
           <input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />
           {bal !== null && (<div className={"text-xs -mt-2 mb-3 " + (Number(amount) > bal ? "text-red-600" : "text-slate-500")}>Advance left: {Math.round(bal).toLocaleString()} MMK{Number(amount) > bal ? " · this is more than the advance" : ""}</div>)}
         </>)}
