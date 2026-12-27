@@ -10,14 +10,14 @@ import * as XLSX from "xlsx";
 type Draft = {
   sku: string; name: string; category: string; price: number;
   min_price: number | null; allow_discount: boolean | null; allow_promotion: boolean | null;
-  reorder_level: number | null; internal_barcode: string; supplier_codes: string;
+  reorder_level: number | null; supplier_codes: string;
   store: string; qty: number; unit_cost: number; expiry: string;
   status: "new" | "update" | "skip"; reason?: string;
 };
 
 const HEADERS = ["SKU", "Product Name", "Category Name", "Retail Price (MMK)",
   "Min Price", "Allow Discount", "Allow Promotion", "Reorder Level",
-  "Internal Barcode", "Supplier Code(s)", "Store", "Qty", "Unit Cost", "Expiry Date"];
+  "Supplier Code(s)", "Store", "Qty", "Unit Cost", "Expiry Date"];
 
 // Left blank means "leave as it is" on an update and "yes" on a new product.
 const yesNo = (v: unknown): boolean | null => {
@@ -115,7 +115,6 @@ export default function ProductImportPage() {
         allow_discount: yesNo(r["Allow Discount"]),
         allow_promotion: yesNo(r["Allow Promotion"]),
         reorder_level: num(r["Reorder Level"]),
-        internal_barcode: text(r["Internal Barcode"]),
         supplier_codes: text(r["Supplier Code(s)"] ?? r["Supplier Code"]),
         store, qty,
         unit_cost: num(r["Unit Cost"] ?? r["unit_cost"]) || refCost.get(sku.toLowerCase()) || 0,
@@ -130,7 +129,7 @@ export default function ProductImportPage() {
       else if (qty > 0 && !storeIds.has(store)) { d.status = "skip"; d.reason = `Qty given but store "${store}" is unknown`; }
       else if (qty > 0 && d.unit_cost <= 0) { d.status = "skip"; d.reason = "Qty given but no cost on the sheet or in the cost list"; }
       if (d.status !== "skip") {
-        const mine = [d.internal_barcode, ...d.supplier_codes.split(/[,;\n]/)]
+        const mine = d.supplier_codes.split(/[,;\n]/)
           .map((c) => c.trim().toUpperCase().replace(/ /g, "")).filter(Boolean);
         const dup = mine.find((c) => codesSeen.has(c));
         if (dup) { d.status = "skip"; d.reason = `Code ${dup} is used twice in the file`; }
@@ -159,7 +158,7 @@ export default function ProductImportPage() {
         sku: r.sku, name: r.name, category: r.category, price: r.price,
         min_price: r.min_price, allow_discount: r.allow_discount,
         allow_promotion: r.allow_promotion, reorder_level: r.reorder_level,
-        internal_barcode: r.internal_barcode, supplier_codes: r.supplier_codes,
+        supplier_codes: r.supplier_codes,
         store: r.store, qty: r.qty, unit_cost: r.unit_cost, expiry: r.expiry,
       })),
       p_file: fileName || null,
@@ -184,10 +183,10 @@ export default function ProductImportPage() {
     const rowsOut = [
       HEADERS,
       ["EB-1001", "Baby Llama Milk Powder 400g", "Milk Powder", 28500, 24000, "Yes", "Yes", 10,
-        "", "8850001234567, 8850001234574", "BAK_STORE", 120, 22000, "2027-06-30"],
+        "8850001234567, 8850001234574", "YGN-WH", 120, 22000, "2027-06-30"],
     ];
     const ws = XLSX.utils.aoa_to_sheet(rowsOut);
-    ws["!cols"] = [16, 42, 22, 18, 12, 15, 16, 14, 16, 30, 14, 8, 12, 14].map((wch) => ({ wch }));
+    ws["!cols"] = [16, 42, 22, 18, 12, 15, 16, 14, 30, 14, 8, 12, 14].map((wch) => ({ wch }));
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Products");
     XLSX.writeFile(wb, "product-import-template.xlsx");
@@ -217,7 +216,7 @@ export default function ProductImportPage() {
           ))}
         </div>
         <ul className="text-xs text-slate-500 mb-4 list-disc pl-5 space-y-1">
-          <li>Internal Barcode: leave blank and the system issues an EDU code. A code typed here replaces the product&apos;s current internal code.</li>
+          <li>The till also finds a product by its SKU, so a product with no barcode can be scanned from a label printed with its SKU.</li>
           <li>Supplier Code(s): the codes scanned at the till. Several codes are separated by a comma.</li>
           <li>Store, Qty, Unit Cost, Expiry Date: fill them only for rows that bring opening stock. Blank cost is taken from the cost list.</li>
           <li>On an existing SKU, a blank Min Price, Allow Discount, Allow Promotion or Reorder Level keeps the current value.</li>
@@ -252,7 +251,7 @@ export default function ProductImportPage() {
             <table className="w-full text-xs min-w-[1100px]">
               <thead className="bg-slate-50 text-slate-500 sticky top-0">
                 <tr>
-                  {["", "SKU", "Name", "Category", "Price", "Internal code", "Supplier codes",
+                  {["", "SKU", "Name", "Category", "Price", "Supplier codes",
                     "Store", "Qty", "Cost", "Expiry", "Note"].map((h) => (
                     <th key={h} className="px-3 py-2 text-left font-medium">{h}</th>
                   ))}
@@ -268,7 +267,6 @@ export default function ProductImportPage() {
                     <td className="px-3 py-1.5">{r.name || "-"}</td>
                     <td className="px-3 py-1.5 text-slate-500">{r.category || "-"}</td>
                     <td className="px-3 py-1.5 text-right">{r.price.toLocaleString()}</td>
-                    <td className="px-3 py-1.5 text-slate-500">{r.internal_barcode || "auto"}</td>
                     <td className="px-3 py-1.5 text-slate-500">{r.supplier_codes || "-"}</td>
                     <td className="px-3 py-1.5 text-slate-500">{r.qty > 0 ? r.store : "-"}</td>
                     <td className="px-3 py-1.5 text-right">{r.qty > 0 ? r.qty.toLocaleString() : "-"}</td>
