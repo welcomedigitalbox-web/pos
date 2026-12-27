@@ -8,6 +8,7 @@ import { useAuth } from "../auth-context";
 import { useStore } from "../store-context";
 import { hasPermission } from "../permissions";
 import { useRouter } from "next/navigation";
+import DepositSummary from "./deposit-summary";
 
 // Supabase hands back a plain object, so String() on it prints "[object Object]"
 // and the cashier learns nothing. Pull the real message out.
@@ -777,6 +778,8 @@ function PurchaseInvoicesInner() {
                 </button>
               </div>
             </div>
+
+            {poId && <DepositSummary poId={poId} />}
 
             <div className="border border-slate-200 rounded-lg px-3 py-2 mb-4">
               <label className="text-sm text-slate-600">Photo or PDF of the supplier&rsquo;s bill *</label>

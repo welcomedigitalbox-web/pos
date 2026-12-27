@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import DepositRequest from "../../purchase-invoices/deposit-request";
+import DepositSummary from "../../purchase-invoices/deposit-summary";
 import {
   supabase, SellableItem, PurchaseOrder, PurchaseOrderItem, PoPayment, PoStatus,
   ActivityLog, fetchSellableItems, logActivity, describeError,
@@ -715,6 +716,8 @@ export default function PoDetailPage() {
           </Link>
         </div>
       )}
+
+      <DepositSummary poId={id} refresh={showDep} />
 
       {/* Summary */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
