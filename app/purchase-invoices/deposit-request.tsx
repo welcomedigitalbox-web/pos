@@ -47,6 +47,12 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
   useEffect(() => {
     supabase.from("fin_staff_advance_balance").select("staff,balance").order("staff").then(({ data }) => setAdvs((data as { staff: string; balance: number }[]) || []));
   }, []);
+  // The merchandising team itself, so everyone is on the list before finance has given them an advance.
+  const [team, setTeam] = useState<string[]>([]);
+  useEffect(() => {
+    supabase.rpc("merch_staff_list").then(({ data }) => setTeam(((data as { email: string }[]) || []).map((r) => r.email)));
+  }, []);
+  const names = Array.from(new Set([...team, ...advs.map((a) => a.staff)]));
   const hit = advs.find((a) => a.staff.toLowerCase() === staff.trim().toLowerCase());
   const bal = hit ? Number(hit.balance) : null;
   useEffect(() => { loadMine(); }, []);
@@ -101,7 +107,8 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
         </div>
         {(<>
           <label className="text-sm text-slate-600">Whose cash advance? (name)</label>
-          {advs.length > 0 ? (<select className={box} value={staff} onChange={(e) => setStaff(e.target.value)}><option value="">Choose…</option>{advs.map((a) => <option key={a.staff} value={a.staff}>{a.staff}</option>)}</select>) : (<input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />)}
+          {names.length > 0 ? (<select className={box} value={staff} onChange={(e) => setStaff(e.target.value)}><option value="">Choose…</option>{names.map((n) => <option key={n} value={n}>{n}</option>)}</select>) : (<input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />)}
+          {staff.trim() && bal === null && advs.length > 0 && (<div className="text-xs -mt-2 mb-3 text-slate-500">No advance given to this name yet</div>)}
           {bal !== null && (<div className={"text-xs -mt-2 mb-3 " + (Number(amount) > bal ? "text-red-600" : "text-slate-500")}>Advance left: {Math.round(bal).toLocaleString()} MMK{Number(amount) > bal ? " · this is more than the advance" : ""}</div>)}
         </>)}
         <label className="text-sm text-slate-600">Note</label>
