@@ -42,18 +42,13 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
     setMine((data as unknown as Req[]) || []);
   }
   // What is left of that person's cash advance, so nobody pays out more than they hold.
-  const [bal, setBal] = useState<number | null>(null);
+  // Names that hold a cash advance, with what is left of each.
+  const [advs, setAdvs] = useState<{ staff: string; balance: number }[]>([]);
   useEffect(() => {
-    setBal(null);
-    const name = staff.trim();
-    if (source !== "staff" || name.length < 2) return;
-    const h = setTimeout(async () => {
-      const { data } = await supabase.from("fin_staff_advance_balance").select("balance").ilike("staff", name).limit(1);
-      const v = (data as { balance: number }[] | null)?.[0]?.balance;
-      setBal(v === undefined ? null : Number(v));
-    }, 400);
-    return () => clearTimeout(h);
-  }, [staff, source]);
+    supabase.from("fin_staff_advance_balance").select("staff,balance").order("staff").then(({ data }) => setAdvs((data as { staff: string; balance: number }[]) || []));
+  }, []);
+  const hit = advs.find((a) => a.staff.toLowerCase() === staff.trim().toLowerCase());
+  const bal = hit ? Number(hit.balance) : null;
   useEffect(() => { loadMine(); }, []);
 
   async function save() {
@@ -106,7 +101,7 @@ export default function DepositRequest({ suppliers, pos, fixed, onClose, onDone 
         </div>
         {(<>
           <label className="text-sm text-slate-600">Whose cash advance? (name)</label>
-          <input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />
+          {advs.length > 0 ? (<select className={box} value={staff} onChange={(e) => setStaff(e.target.value)}><option value="">Choose…</option>{advs.map((a) => <option key={a.staff} value={a.staff}>{a.staff}</option>)}</select>) : (<input className={box} value={staff} onChange={(e) => setStaff(e.target.value)} />)}
           {bal !== null && (<div className={"text-xs -mt-2 mb-3 " + (Number(amount) > bal ? "text-red-600" : "text-slate-500")}>Advance left: {Math.round(bal).toLocaleString()} MMK{Number(amount) > bal ? " · this is more than the advance" : ""}</div>)}
         </>)}
         <label className="text-sm text-slate-600">Note</label>
