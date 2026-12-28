@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
-  Bell, Gift, ShoppingCart, Users, Package, Factory, Tag, BarChart3, Wrench,
+  Bell, Gift, ShoppingCart, Users, Package, Factory, Tag, BarChart3, FileSpreadsheet, Wrench,
   Settings, Bot, User, MessageCircle, FileText, Wallet, Lock, Menu, type LucideIcon,
 } from "lucide-react";
 import { usePathname } from "next/navigation";
@@ -23,6 +23,7 @@ const DEPARTMENTS: { key: DeptKey; icon: LucideIcon; labelKey: string }[] = [
   { key: "warehouse", icon: Factory, labelKey: "dept_warehouse" },
   { key: "merchandising", icon: Tag, labelKey: "dept_merchandising" },
   { key: "reports", icon: BarChart3, labelKey: "dept_reports" },
+  { key: "report-manager", icon: FileSpreadsheet, labelKey: "dept_reportManager" },
   { key: "setup", icon: Wrench, labelKey: "dept_setup" },
   { key: "admin", icon: Settings, labelKey: "nav_admin" },
   { key: "ai-agent", icon: Bot, labelKey: "dept_aiAgent" },
@@ -308,7 +309,11 @@ export default function Nav() {
   // own location picker - so the one in the bar only invites a wrong choice.
   // The warehouse side picks its location on the page it is working on,
   // so the one in the bar only invites a wrong choice - same as the buyer.
-  const showStoreSelector = !/^(merchandising|warehouse)/.test(profile.role || "");
+  const showStoreSelector =
+    !/^(merchandising|warehouse)/.test(profile.role || "") &&
+    !isStoreLocked &&
+    (activeDept === "sale" || activeDept === "inventory") &&
+    pathname !== "/inventory";
 
   return (
     <>

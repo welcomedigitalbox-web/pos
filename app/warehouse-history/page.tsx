@@ -32,6 +32,19 @@ function fmt(n: number) {
   return n.toLocaleString() + " MMK";
 }
 
+// The database hands back at most 1000 rows per call, so read page by page
+// until nothing is left. Otherwise the totals quietly cover only a slice.
+async function fetchAll(make: () => any): Promise<any[]> {
+  const out: any[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await make().range(from, from + 999);
+    if (error || !data || data.length === 0) break;
+    out.push(...data);
+    if (data.length < 1000) break;
+  }
+  return out;
+}
+
 function statusInfo(status: Status, t: (k: any) => string) {
   switch (status) {
     case "healthy":
@@ -78,22 +91,33 @@ export default function WarehouseHistoryPage() {
     setLoading(true);
 
     // Per-store stock/cost, joined with the global product catalog
-    const { data: inventory } = await supabase
-      .from("store_inventory")
-      .select("*, products(name, sku), product_variants(variant_name, sku)");
+    const inventory = await fetchAll(() =>
+      supabase
+        .from("store_inventory")
+        .select("*, products(name, sku), product_variants(variant_name, sku)")
+        .order("store_id")
+        .order("product_id")
+        .order("variant_id")
+    );
 
     // Per-store sold qty (sale_items -> parent sale's store_id)
-    const { data: saleItems } = await supabase
-      .from("sale_items")
-      .select("product_id, variant_id, qty, sales(store_id)");
+    const saleItems = await fetchAll(() =>
+      supabase
+        .from("sale_items")
+        .select("product_id, variant_id, qty, sales(store_id)")
+        .order("id")
+    );
 
     // Per-store nearest expiry from remaining batches
-    const { data: batches } = await supabase
-      .from("stock_purchases")
-      .select("product_id, variant_id, store_id, expiry_date, remaining_qty")
-      .gt("remaining_qty", 0)
-      .not("expiry_date", "is", null)
-      .order("expiry_date", { ascending: true });
+    const batches = await fetchAll(() =>
+      supabase
+        .from("stock_purchases")
+        .select("product_id, variant_id, store_id, expiry_date, remaining_qty")
+        .gt("remaining_qty", 0)
+        .not("expiry_date", "is", null)
+        .order("expiry_date", { ascending: true })
+        .order("id")
+    );
 
     const soldMap = new Map<string, number>();
     for (const item of (saleItems as any[]) || []) {
@@ -263,7 +287,7 @@ export default function WarehouseHistoryPage() {
         </div>
         <div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("warehouse_stockPercent")}</div>
-          <div className="text-xl font-bold mt-1 text-green-700">{summary.stockPercent.toFixed(1)}%</div>
+          <div className="text-xl font-bold mt-1 text-green-700">{summary.totalSold > 0 ? summary.stockPercent.toFixed(1) + "%" : "-"}</div>
         </div>
       </div>
 
@@ -321,7 +345,11 @@ export default function WarehouseHistoryPage() {
                 return (
                   <tr key={`${r.storeId}:${r.productId}:${r.variantId || "base"}`} className="border-t border-slate-100">
                     <td className="px-3 py-2">
-                      {stores.find((s) => s.id === r.storeId)?.is_warehouse ? `🏭 ${r.storeId}` : r.storeId}
+                      {(() => {
+                        const st = stores.find((s) => s.id === r.storeId);
+                        const nm = st?.name || r.storeId;
+                        return st?.is_warehouse ? `🏭 ${nm}` : nm;
+                      })()}
                     </td>
                     <td className="px-3 py-2">{r.name}</td>
                     <td className="px-3 py-2 text-slate-400">{r.sku || "-"}</td>

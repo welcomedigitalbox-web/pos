@@ -386,7 +386,7 @@ export default function LedgerPage() {
 
   return (
     <div className="pt-4">
-      <h2 className="font-semibold text-lg mb-1">{t("ledger_title")}</h2>
+      <h2 className="font-semibold text-lg mb-1">{t("nav_salesPerformance")}</h2>
       <p className="text-sm text-slate-500 mb-4">
         {stores.find((s) => s.id === storeId)?.is_warehouse ? t("ledger_warehouseSubtitle") : t("ledger_perfSubtitle")}
       </p>

@@ -17,7 +17,6 @@ export type PageKey =
   | "damage"
   | "stock-adjust"
   | "report-center"
-  | "bi-reports"
   | "discount-approvals"
   | "incoming-transfers"
   | "barcode"
@@ -93,6 +92,7 @@ export type PageGroup =
   | "warehouse"
   | "merchandising"
   | "reports"
+  | "report-manager"
   | "setup"
   | "ai-agent"
   | "profile";
@@ -154,12 +154,8 @@ export const PAGE_OPTIONS: { key: PageKey; href: string; labelKey: string; group
   // granting them a page by hand.
   { key: "approvals", href: "/approvals", labelKey: "nav_approvals", group: "reports" },
   { key: "gp-report", href: "/gp-report", labelKey: "nav_gpReport", group: "reports" },
-  { key: "report-center", href: "/report-center", labelKey: "nav_reportCenter", group: "reports" },
-  { key: "bi-reports", href: "/bi-reports", labelKey: "nav_biReports", group: "reports" },
-  { key: "dashboard", href: "/dashboard", labelKey: "nav_dashboard", group: "reports" },
+  { key: "report-center", href: "/report-center", labelKey: "nav_reportCenter", group: "report-manager" },
   { key: "sales-report", href: "/sales-report", labelKey: "nav_salesReport", group: "reports" },
-  { key: "receivables", href: "/receivables", labelKey: "nav_receivables", group: "reports" },
-  { key: "invoice-fix", href: "/invoice-fix", labelKey: "nav_invoiceFix", group: "reports" },
   { key: "settlements", href: "/settlements", labelKey: "nav_settlements", group: "reports" },
   { key: "foc-report", href: "/foc-report", labelKey: "nav_focReport", group: "reports" },
   { key: "my-pin", href: "/my-pin", labelKey: "nav_myPin", group: "profile" },
@@ -175,6 +171,7 @@ export const GROUP_LABELS: Record<PageGroup, string> = {
   warehouse: "dept_warehouse",
   merchandising: "dept_merchandising",
   reports: "dept_reports",
+  "report-manager": "dept_reportManager",
   "ai-agent": "dept_aiAgent",
   profile: "dept_profile",
 };
