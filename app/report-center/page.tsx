@@ -154,7 +154,8 @@ export default function ReportCenterPage() {
   async function run() {
     setBusy(true); setErr("");
     try {
-      const args = { p_from: from, p_to: to, p_stores: store ? [store] : null };
+      const shopIds = stores.filter((x) => !x.is_warehouse && x.is_active !== false).map((x) => x.id);
+      const args = { p_from: from, p_to: to, p_stores: store === "__shops__" ? shopIds : store ? [store] : null };
       const l = await pull<Line>("rpt_sales_lines", args);
       const r = def.returns ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines(l.map((x) => ({ ...x, qty: Number(x.qty), unit_price: Number(x.unit_price), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
@@ -207,7 +208,8 @@ export default function ReportCenterPage() {
   const cols = def.cols.map((c) =>
     c.label === "% of total" ? { ...c, get: (g: Agg) => pct(view.grand.amount ? (g.amount * 100) / view.grand.amount : NaN) } : c);
 
-  const storeName = (sid: string) => stores.find((s) => s.id === sid)?.name || sid || "All stores";
+  const storeName = (sid: string) =>
+    sid === "__shops__" ? "All shops" : stores.find((s) => s.id === sid)?.name || sid || "All stores";
 
   function exportXlsx() {
     const aoa: (string | number)[][] = [
@@ -247,7 +249,8 @@ export default function ReportCenterPage() {
         <label className="text-sm">Store
           <select className="ml-1 rounded border p-1" value={store} onChange={(e) => setStore(e.target.value)}>
             <option value="">All stores</option>
-            {stores.filter((s) => s.is_active !== false).map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
+            <option value="__shops__">All shops (no warehouse)</option>
+            {stores.filter((s) => s.is_active !== false && s.id !== "TRANSIT_WH").map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
           </select>
         </label>
         <label className="text-sm">From <input type="date" className="ml-1 rounded border p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
@@ -269,7 +272,7 @@ export default function ReportCenterPage() {
       {shown && view.count === 0 && !busy && <p className="text-sm text-gray-500">No data for this report in that period.</p>}
 
       {shown && view.count > 0 && (
-        <div>
+        <div className="po-print">
           <div className="mb-2">
             <div className="text-lg font-semibold">{def.title}</div>
             <div className="text-sm text-gray-500">From {shown.from} to {shown.to} | {storeName(shown.store)} | {view.count} row(s)</div>
