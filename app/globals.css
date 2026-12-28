@@ -143,3 +143,10 @@ body {
     margin-right: 0 !important;
   }
 }
+
+/* Side menu can be tucked away (button at its edge). */
+.nav-toggle { left: 13.25rem; transition: left 0.2s; }
+html[data-nav="hidden"] .nav-toggle { left: 0.5rem; }
+html[data-nav="hidden"] aside.nav-side { translate: -100% 0 !important; }
+html[data-nav="hidden"] .nav-shift { margin-left: 0 !important; }
+.nav-shift { transition: margin-left 0.2s; }

@@ -257,8 +257,18 @@ export default function Nav() {
   const { profile, signOut } = useAuth();
   const { lang, setLang, t } = useLanguage();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [navHidden, setNavHidden] = useState(false);
 
   useEffect(() => setMobileOpen(false), [pathname]);
+
+  // Remember whether the side menu is tucked away (desktop only).
+  useEffect(() => {
+    try { setNavHidden(localStorage.getItem("nav-hidden") === "1"); } catch {}
+  }, []);
+  useEffect(() => {
+    document.documentElement.setAttribute("data-nav", navHidden ? "hidden" : "shown");
+    try { localStorage.setItem("nav-hidden", navHidden ? "1" : "0"); } catch {}
+  }, [navHidden]);
 
   if (pathname === "/login" || !profile) return null;
 
@@ -308,7 +318,7 @@ export default function Nav() {
 
       {/* Sidebar */}
       <aside
-        className={`fixed top-0 left-0 h-screen z-50 sm:z-30 bg-white border-r border-slate-200 flex flex-col items-stretch py-3 gap-0.5 overflow-y-auto transition-transform duration-200 w-56 ${
+        className={`nav-side fixed top-0 left-0 h-screen z-50 sm:z-30 bg-white border-r border-slate-200 flex flex-col items-stretch py-3 gap-0.5 overflow-y-auto transition-transform duration-200 w-56 ${
           mobileOpen ? "translate-x-0" : "-translate-x-full sm:translate-x-0"
         }`}
       >
@@ -342,7 +352,16 @@ export default function Nav() {
       </aside>
 
       {/* Top bar + sub-page header */}
-      <div className="sm:ml-56">
+      <button
+        type="button"
+        onClick={() => setNavHidden((v) => !v)}
+        title={navHidden ? "Show menu" : "Hide menu"}
+        className="nav-toggle hidden sm:flex fixed top-3 z-40 h-7 w-7 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-500 hover:text-orange-600 shadow-sm print:hidden"
+      >
+        {navHidden ? "›" : "‹"}
+      </button>
+
+      <div className="nav-shift sm:ml-56">
         <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
           <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
