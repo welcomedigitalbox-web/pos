@@ -15,7 +15,14 @@ type Line = {
   payment_method: string | null; channel: string | null;
   sku: string | null; item: string; category: string | null;
   qty: number; unit_price: number; amount: number; cost: number | null; is_foc: boolean;
+  extra?: number[];                      // payment reports: foc, discount, tax, cash, other, credit
 };
+type Head = {
+  sale_id: string; sale_ref: string; sale_date: string; store_id: string;
+  cashier: string | null; salesman: string | null; customer: string | null;
+  subtotal: number; foc: number; discount: number; tax: number; cash: number; other: number; credit: number;
+};
+type Pay = { sale_ref: string; cashier: string | null; store_id: string; paid_at: string; trans_no: string; method: string; amount: number };
 type Ret = {
   return_no: string; return_date: string; store_id: string; customer: string | null;
   sku: string | null; item: string; category: string | null;
@@ -27,13 +34,14 @@ type Agg = {
   a: Line; n: number; qty: number; amount: number; cost: number;
   retQty: number; retAmt: number; retCost: number;
   pv?: number[];                         // month (12) or day (31) buckets
+  x?: number[];                          // sums of Line.extra
 };
 type Col = { label: string; right?: boolean; total?: boolean; get: (g: Agg, i: number, grand: Agg) => string | number };
 type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns";                      // read the return lines instead of the sale lines
+  src?: "returns" | "heads" | "payments"; // read something other than the sale lines
   pivot?: { by: "month" | "day"; val: (l: Line) => number };
   key?: (l: Line) => string;            // sum lines sharing this key; none = one row per line
   heading?: (l: Line) => string;        // group heading
@@ -54,13 +62,13 @@ const C = {
   code: { label: "Code", get: code } as Col,
   desc: { label: "Description", get: (g: Agg) => g.a.item } as Col,
   qty: { label: "Qty", right: true, total: true, get: (g: Agg) => q2(g.qty) } as Col,
-  sqty: { label: "SQty", right: true, total: true, get: (g: Agg) => q2(g.qty) } as Col,
   price: { label: "Sale Price", right: true, get: (g: Agg) => n0(g.qty ? g.amount / g.qty : 0) } as Col,
   amount: { label: "Amount", right: true, total: true, get: (g: Agg) => n0(g.amount) } as Col,
   type: { label: "Type", right: true, get: (g: Agg, _i: number, t: Agg) => share(g.amount, t.amount) } as Col,
 };
-// The BI sales layout: Qty, SQty, Sale Price, Amount, Type (share of the total).
-const biSale: Col[] = [C.code, C.desc, C.qty, C.sqty, C.price, C.amount, C.type];
+// The BI sales layout: Qty, Sale Price, Amount, Type (share of the total).
+// Qty is already in the smallest stock unit, which is what BI calls SQty.
+const biSale: Col[] = [C.code, C.desc, C.qty, C.price, C.amount, C.type];
 const sale = (g: Agg) => g.amount - g.retAmt;
 const costOf = (g: Agg) => g.cost - g.retCost;
 const gpCols = (first: Col[]): Col[] => [
@@ -73,6 +81,11 @@ const gpCols = (first: Col[]): Col[] => [
   { label: "%", right: true, get: (g, _i, t) => { const tp = sale(t) - costOf(t); return pct(tp ? ((sale(g) - costOf(g)) * 100) / tp : NaN); } },
 ];
 
+const xv = (k: number) => (g: Agg) => n0(g.x?.[k] || 0);
+const xcol = (label: string, k: number): Col => ({ label, right: true, total: true, get: xv(k) });
+const FOC = xcol("FOC", 0), DISC = xcol("Discount", 1), TAX = xcol("Tax", 2), CASH = xcol("Cash", 3), OTHER = xcol("Other Pay", 4), CREDIT = xcol("Credit", 5);
+const TOTAL: Col = { label: "Total Amount", right: true, total: true, get: (g) => n0(g.amount) };
+const PAID: Col = { label: "Paid Amount", right: true, total: true, get: (g) => n0((g.x?.[3] || 0) + (g.x?.[4] || 0)) };
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pvCols = (labels: string[], fmt: (v: number) => string): Col[] => [
   ...labels.map((m, i) => ({ label: m, right: true, total: true, get: (g: Agg) => { const v = g.pv?.[i] || 0; return v ? fmt(v) : ""; } }) as Col),
@@ -146,6 +159,18 @@ const DEFS: Def[] = [
   { id: "least-item", group: "Sales", title: "Least Sale Item Report (By Each Item)", top: true, key: (l) => l.sku || l.item,
     sort: (x, y) => x.qty - y.qty,
     cols: [{ label: "No", get: (_g, i) => i + 1 }, C.code, C.desc, C.qty, C.amount] },
+  { id: "amt-salesman", group: "Sales", title: "Salesmen With Amount Only", src: "heads", key: (l) => l.salesman || "",
+    cols: [{ label: "Salesmen", get: (g) => g.a.salesman || "No salesman" }, TOTAL, FOC, DISC, TAX, PAID, CASH, OTHER, CREDIT] },
+  { id: "amt-date", group: "Sales", title: "Amount Only In Sale", src: "heads", key: (l) => l.sale_date + "|" + l.store_id,
+    sort: (x, y) => (x.a.sale_date + x.a.store_id).localeCompare(y.a.sale_date + y.a.store_id),
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Location", get: (g) => g.a.store_id }, TOTAL, FOC, DISC, TAX, PAID, CASH, OTHER, CREDIT] },
+  { id: "amt-customer", group: "Sales", title: "Sale By Customer (Amount Only)", src: "heads",
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Docid", get: (g) => g.a.sale_ref }, { label: "Customer", get: (g) => g.a.customer || "" },
+      TOTAL, FOC, DISC, TAX, CASH, OTHER, CREDIT] },
+  { id: "pay-trans", group: "Sales", title: "Payment Transaction", src: "payments",
+    cols: [{ label: "Invoice No", get: (g) => g.a.sale_ref }, { label: "User", get: (g) => g.a.cashier || "" }, { label: "Location", get: (g) => g.a.store_id },
+      { label: "Transaction Time", get: (g) => g.a.payment_method || "" }, { label: "Transaction No", get: (g) => g.a.item },
+      { label: "Method", get: (g) => g.a.channel || "" }, { ...C.amount, label: "Amount" }] },
   { id: "rin-code", group: "Return In", title: "ReturnIn (By Code)", src: "returns", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
   { id: "rin-customer", group: "Return In", title: "ReturnIn (By Customer)", src: "returns", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
@@ -182,6 +207,7 @@ export default function ReportCenterPage() {
   const canCost = seesCost(profile);
   const defs = DEFS.filter((d) => !d.cost || canCost);
 
+  const [grp, setGrp] = useState(DEFS[0].group);
   const [id, setId] = useState(DEFS[0].id);
   const [store, setStore] = useState("");
   const [from, setFrom] = useState(iso(new Date()));
@@ -198,16 +224,32 @@ export default function ReportCenterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile]);
 
-  const def = defs.find((d) => d.id === id) || defs[0];
+  const inGroup = defs.filter((d) => d.group === grp);
+  const def = inGroup.find((d) => d.id === id) || inGroup[0] || defs[0];
 
   async function run() {
     setBusy(true); setErr("");
     try {
       const shopIds = stores.filter((x) => !x.is_warehouse && x.is_active !== false).map((x) => x.id);
       const args = { p_from: from, p_to: to, p_stores: store === "__shops__" ? shopIds : store ? [store] : null };
-      const l = def.src === "returns" ? [] : await pull<Line>("rpt_sales_lines", args);
+      const heads = def.src === "heads" ? await pull<Head>("rpt_sale_heads", args) : [];
+      const pays = def.src === "payments" ? await pull<Pay>("rpt_payment_lines", args) : [];
+      const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
-      setLines(l.map((x) => ({ ...x, qty: Number(x.qty), unit_price: Number(x.unit_price), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
+      setLines([
+        ...heads.map((h): Line => ({
+          sale_id: h.sale_id, sale_ref: h.sale_ref, sale_date: h.sale_date, store_id: h.store_id,
+          cashier: h.cashier, salesman: h.salesman, customer: h.customer, payment_method: null, channel: null,
+          sku: null, item: "", category: null, qty: 1, unit_price: Number(h.subtotal), amount: Number(h.subtotal), cost: null, is_foc: false,
+          extra: [Number(h.foc), Number(h.discount), Number(h.tax), Number(h.cash), Number(h.other), Number(h.credit)],
+        })),
+        ...pays.map((p, i): Line => ({
+          sale_id: String(i), sale_ref: p.sale_ref, sale_date: p.paid_at.slice(0, 10), store_id: p.store_id,
+          cashier: p.cashier, salesman: null, customer: null, payment_method: p.paid_at, channel: p.method,
+          sku: null, item: p.trans_no, category: null, qty: 1, unit_price: Number(p.amount), amount: Number(p.amount), cost: null, is_foc: false,
+        })),
+        ...l.map((x) => ({ ...x, qty: Number(x.qty), unit_price: Number(x.unit_price), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })),
+      ]);
       setRets(r.map((x) => ({ ...x, qty: Number(x.qty), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
       setShown({ from, to, store, printed: new Date().toLocaleString("sv-SE", { timeZone: "Asia/Yangon" }) });
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
@@ -231,6 +273,7 @@ export default function ReportCenterPage() {
       let g = map.get(k);
       if (!g) { g = empty(l); map.set(k, g); }
       g.n += 1; g.qty += l.qty; g.amount += l.amount; g.cost += l.cost || 0;
+      if (l.extra) { g.x = g.x || new Array(l.extra.length).fill(0); l.extra.forEach((v, k) => { g.x![k] += v; }); }
       if (def.pivot) {
         const at = def.pivot.by === "month" ? Number(l.sale_date.slice(5, 7)) - 1 : Number(l.sale_date.slice(8, 10)) - 1;
         g.pv = g.pv || new Array(def.pivot.by === "month" ? 12 : 31).fill(0);
@@ -261,6 +304,7 @@ export default function ReportCenterPage() {
     const sum = (list: Agg[]): Agg => list.reduce((t, g) => {
       t.n += g.n; t.qty += g.qty; t.amount += g.amount; t.cost += g.cost;
       t.retQty += g.retQty; t.retAmt += g.retAmt; t.retCost += g.retCost;
+      if (g.x) { t.x = t.x || new Array(g.x.length).fill(0); g.x.forEach((v, k) => { t.x![k] += v; }); }
       if (g.pv) { t.pv = t.pv || new Array(g.pv.length).fill(0); g.pv.forEach((v, k) => { t.pv![k] += v; }); }
       return t;
     }, empty(list[0]?.a || ({ item: "" } as Line)));
@@ -318,13 +362,15 @@ export default function ReportCenterPage() {
       <p className="mb-3 text-sm text-gray-500 print:hidden">Pick a report, a store and the dates, then Run. Excel and Print give the same figures.</p>
 
       <div className="mb-3 flex flex-wrap items-end gap-2 print:hidden">
+        <label className="text-sm">Group
+          <select className="ml-1 rounded border p-1" value={grp}
+            onChange={(e) => { setGrp(e.target.value); setId(defs.find((d) => d.group === e.target.value)?.id || ""); }}>
+            {groupsOfDefs.map((g) => <option key={g} value={g}>{g}</option>)}
+          </select>
+        </label>
         <label className="text-sm">Report
           <select className="ml-1 rounded border p-1" value={def.id} onChange={(e) => setId(e.target.value)}>
-            {groupsOfDefs.map((g) => (
-              <optgroup key={g} label={g}>
-                {defs.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-              </optgroup>
-            ))}
+            {inGroup.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
           </select>
         </label>
         <label className="text-sm">Store
