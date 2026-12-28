@@ -26,6 +26,8 @@ type Move = {
   doc_ref: string; move_date: string; store_id: string; other_store: string | null; party: string | null; who: string | null;
   sku: string | null; item: string; category: string | null; qty: number; unit_cost: number | null; amount: number | null; note: string | null;
 };
+type StockNow = { store_id: string; sku: string | null; item: string; category: string | null; qty: number; avg_cost: number | null; price: number };
+type Batch = { store_id: string; sku: string | null; item: string; category: string | null; received: string; expiry: string | null; qty: number; unit_cost: number | null; supplier: string | null };
 type Pay = { sale_ref: string; cashier: string | null; store_id: string; paid_at: string; trans_no: string; method: string; amount: number };
 type Ret = {
   return_no: string; return_date: string; store_id: string; customer: string | null;
@@ -40,13 +42,15 @@ type Agg = {
   pv?: number[];                         // month (12) or day (31) buckets
   x?: number[];                          // sums of Line.extra
 };
-type Col = { label: string; right?: boolean; total?: boolean; get: (g: Agg, i: number, grand: Agg) => string | number };
+type Col = { label: string; right?: boolean; total?: boolean; cost?: boolean; get: (g: Agg, i: number, grand: Agg) => string | number };
 type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer"; // read something other than the sale lines
-  pivot?: { by: "month" | "day"; val: (l: Line) => number };
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches"; // read something other than the sale lines
+  pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
+  dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
+  snapshot?: boolean;                    // stock right now, so the dates do not apply
   key?: (l: Line) => string;            // sum lines sharing this key; none = one row per line
   heading?: (l: Line) => string;        // group heading
   totalLabel?: string;                  // BI wording for each group total
@@ -90,6 +94,14 @@ const xcol = (label: string, k: number): Col => ({ label, right: true, total: tr
 const FOC = xcol("FOC", 0), DISC = xcol("Discount", 1), TAX = xcol("Tax", 2), CASH = xcol("Cash", 3), OTHER = xcol("Other Pay", 4), CREDIT = xcol("Credit", 5);
 const TOTAL: Col = { label: "Total Amount", right: true, total: true, get: (g) => n0(g.amount) };
 const PAID: Col = { label: "Paid Amount", right: true, total: true, get: (g) => n0((g.x?.[3] || 0) + (g.x?.[4] || 0)) };
+const dayDiff = (a: string, b: string) => Math.round((new Date(a).getTime() - new Date(b).getTime()) / 86400000);
+const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Yangon" });
+const sx = (k: number) => (g: Agg) => g.x?.[k] || 0;                 // 0 = stock at cost, 1 = stock at sale price
+const costPrice: Col = { label: "Pur Price", right: true, cost: true, get: (g) => n0(g.qty ? sx(0)(g) / g.qty : 0) };
+const costAmt: Col = { label: "Pur Amount", right: true, total: true, cost: true, get: (g) => n0(sx(0)(g)) };
+const salePrice: Col = { label: "Sale Price", right: true, get: (g) => n0(g.qty ? sx(1)(g) / g.qty : 0) };
+const saleAmt: Col = { label: "Amount", right: true, total: true, get: (g) => n0(sx(1)(g)) };
+const balance: Col = { label: "Balance", right: true, total: true, get: (g) => q2(g.qty) };
 const MOVE_KINDS = ["purchase", "adjust", "transfer"];
 const purPrice: Col = { label: "Pur Price", right: true, get: (g) => n0(g.qty ? g.amount / g.qty : 0) };
 const sign = (l: Line) => (l.qty < 0 ? "Decrease" : "Increase");
@@ -203,6 +215,24 @@ const DEFS: Def[] = [
       { label: "To", get: (g) => g.a.payment_method || "" }, C.code, C.desc, C.qty] },
   { id: "trf-invoice", group: "Transfer", title: "Transfer (By Each Invoice)", src: "transfer", totalLabel: "Transfer Total",
     heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.store_id} to ${l.payment_method || ""}`, cols: [C.code, C.desc, C.qty] },
+  { id: "stk-code", group: "Stock Status", title: "Stock Status (By Code)", src: "stock", snapshot: true, key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, balance, costPrice, costAmt, salePrice, saleAmt] },
+  { id: "stk-category", group: "Stock Status", title: "Stock Status (By Category)", src: "stock", snapshot: true, key: cat,
+    sort: (x, y) => (y.x?.[1] || 0) - (x.x?.[1] || 0),
+    cols: [{ label: "Category", get: (g) => cat(g.a) }, balance, costAmt, saleAmt] },
+  { id: "stk-location", group: "Stock Status", title: "Stock Status By Each Location", src: "stock", snapshot: true, key: (l) => l.sku || l.item, heading: cat,
+    pivot: { by: "store", val: qtyOf }, cols: [], dynCols: (labels) => [C.code, C.desc, ...pvCols(labels, q2)] },
+  { id: "stk-age", group: "Stock Status", title: "Stock Age", src: "batches", snapshot: true, heading: cat,
+    cols: [C.code, C.desc, { label: "PurDate", get: (g) => dmy(g.a.sale_date) },
+      { label: "Days", right: true, get: (g) => dayDiff(today(), g.a.sale_date) },
+      balance, { label: "Pur Price", right: true, cost: true, get: (g) => n0(g.a.unit_price) },
+      { label: "Amount", right: true, total: true, cost: true, get: (g) => n0(g.amount) }] },
+  { id: "stk-expiry", group: "Stock Status", title: "Stock Status (By Exp Date)", src: "batches", snapshot: true, where: (l) => !!l.payment_method,
+    sort: (x, y) => (x.a.payment_method || "").localeCompare(y.a.payment_method || ""),
+    cols: [C.code, C.desc, { label: "Dueday", right: true, get: (g) => dayDiff(g.a.payment_method || today(), today()) },
+      { label: "ExpireDate", get: (g) => dmy(g.a.payment_method || "") }, balance,
+      { label: "Pur Price", right: true, cost: true, get: (g) => n0(g.a.unit_price) },
+      { label: "Amount", right: true, total: true, cost: true, get: (g) => n0(g.amount) }] },
   { id: "rin-code", group: "Return In", title: "ReturnIn (By Code)", src: "returns", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
   { id: "rin-customer", group: "Return In", title: "ReturnIn (By Customer)", src: "returns", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
@@ -268,6 +298,9 @@ export default function ReportCenterPage() {
       const pays = def.src === "payments" ? await pull<Pay>("rpt_payment_lines", args) : [];
       const moves = def.src && MOVE_KINDS.includes(def.src)
         ? await pull<Move>("rpt_move_lines", { ...args, p_kind: def.src }) : [];
+      const snapArgs = { p_stores: args.p_stores };
+      const stk = def.src === "stock" ? await pull<StockNow>("rpt_stock_now", snapArgs) : [];
+      const bat = def.src === "batches" ? await pull<Batch>("rpt_stock_batches", snapArgs) : [];
       const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines([
@@ -282,6 +315,20 @@ export default function ReportCenterPage() {
           cashier: m.who, salesman: null, customer: m.party, payment_method: m.other_store, channel: m.note,
           sku: m.sku, item: m.item, category: m.category, qty: Number(m.qty), unit_price: Number(m.unit_cost || 0),
           amount: Number(m.amount || 0), cost: null, is_foc: false,
+        })),
+        ...stk.map((r, i): Line => {
+          const q = Number(r.qty);
+          return {
+            sale_id: String(i), sale_ref: "", sale_date: today(), store_id: r.store_id, cashier: null, salesman: null, customer: null,
+            payment_method: null, channel: null, sku: r.sku, item: r.item, category: r.category,
+            qty: q, unit_price: 0, amount: 0, cost: null, is_foc: false,
+            extra: [q * Number(r.avg_cost || 0), q * Number(r.price || 0)],
+          };
+        }),
+        ...bat.map((r, i): Line => ({
+          sale_id: String(i), sale_ref: "", sale_date: r.received, store_id: r.store_id, cashier: null, salesman: null, customer: r.supplier,
+          payment_method: r.expiry, channel: null, sku: r.sku, item: r.item, category: r.category,
+          qty: Number(r.qty), unit_price: Number(r.unit_cost || 0), amount: Number(r.qty) * Number(r.unit_cost || 0), cost: null, is_foc: false,
         })),
         ...pays.map((p, i): Line => ({
           sale_id: String(i), sale_ref: p.sale_ref, sale_date: p.paid_at.slice(0, 10), store_id: p.store_id,
@@ -298,6 +345,7 @@ export default function ReportCenterPage() {
 
   // Build the printed rows for the chosen report.
   const view = useMemo(() => {
+    const labels = def.pivot?.by === "store" ? Array.from(new Set(lines.map((l) => l.store_id))).sort() : [];
     const base: Line[] = def.src === "returns"
       ? rets.map((r) => ({
           sale_id: r.return_no, sale_ref: r.return_no, sale_date: r.return_date, store_id: r.store_id,
@@ -315,8 +363,9 @@ export default function ReportCenterPage() {
       g.n += 1; g.qty += l.qty; g.amount += l.amount; g.cost += l.cost || 0;
       if (l.extra) { g.x = g.x || new Array(l.extra.length).fill(0); l.extra.forEach((v, k) => { g.x![k] += v; }); }
       if (def.pivot) {
-        const at = def.pivot.by === "month" ? Number(l.sale_date.slice(5, 7)) - 1 : Number(l.sale_date.slice(8, 10)) - 1;
-        g.pv = g.pv || new Array(def.pivot.by === "month" ? 12 : 31).fill(0);
+        const at = def.pivot.by === "store" ? labels.indexOf(l.store_id)
+          : def.pivot.by === "month" ? Number(l.sale_date.slice(5, 7)) - 1 : Number(l.sale_date.slice(8, 10)) - 1;
+        g.pv = g.pv || new Array(def.pivot.by === "store" ? labels.length : def.pivot.by === "month" ? 12 : 31).fill(0);
         g.pv[at] += def.pivot.val(l);
       }
     });
@@ -349,10 +398,10 @@ export default function ReportCenterPage() {
       return t;
     }, empty(list[0]?.a || ({ item: "" } as Line)));
     const ordered = Array.from(groups.entries()).sort((x, y) => x[0].localeCompare(y[0]));
-    return { groups: ordered.map(([h, list]) => ({ h, list, total: sum(list) })), grand: sum(rows), count: rows.length };
+    return { groups: ordered.map(([h, list]) => ({ h, list, total: sum(list) })), grand: sum(rows), count: rows.length, labels };
   }, [lines, rets, def, topN]);
 
-  const cols = def.cols;
+  const cols = (def.dynCols ? def.dynCols(view.labels) : def.cols).filter((c) => !c.cost || canCost);
 
   const totalLabel = def.totalLabel || "Category Total";
   const grouped = view.groups.some((gr) => gr.h);
@@ -366,7 +415,8 @@ export default function ReportCenterPage() {
     const aoa: (string | number)[][] = [
       ["Edu Baby Shop"], [def.title],
       ["Printed Date", shown?.printed || ""],
-      ["From", dmy(shown?.from || ""), "To", dmy(shown?.to || ""), "Location", storeName(shown?.store || "")],
+      def.snapshot ? ["Stock as of now", "", "", "", "Location", storeName(shown?.store || "")]
+        : ["From", dmy(shown?.from || ""), "To", dmy(shown?.to || ""), "Location", storeName(shown?.store || "")],
       cols.map((c) => c.label), ["MMK"],
     ];
     view.groups.forEach((gr) => {
@@ -423,8 +473,12 @@ export default function ReportCenterPage() {
               {stores.filter((s) => s.is_active !== false && s.id !== "TRANSIT_WH").map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
             </select>
           </Field>
-          <Field label="From"><input type="date" className={inp} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-          <Field label="To"><input type="date" className={inp} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          {!def.snapshot && (
+            <>
+              <Field label="From"><input type="date" className={inp} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+              <Field label="To"><input type="date" className={inp} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+            </>
+          )}
           {def.top && (
             <Field label={def.id.startsWith("bottom") || def.id.startsWith("least") ? "Bottom" : "Top"}>
               <input type="number" min={1} placeholder="All" className={inp + " w-20"} value={topN} onChange={(e) => setTopN(e.target.value)} />
@@ -453,7 +507,7 @@ export default function ReportCenterPage() {
             <div className="text-base font-bold text-gray-900">Edu Baby Shop</div>
             <div className="text-sm font-semibold text-gray-800">{def.title}</div>
             <div className="mt-0.5 text-xs text-gray-500">
-              From {dmy(shown.from)} To {dmy(shown.to)} &nbsp;·&nbsp; {storeName(shown.store)} &nbsp;·&nbsp; Printed Date {shown.printed}
+              {def.snapshot ? "Stock as of now" : `From ${dmy(shown.from)} To ${dmy(shown.to)}`} &nbsp;·&nbsp; {storeName(shown.store)} &nbsp;·&nbsp; Printed Date {shown.printed}
             </div>
           </div>
           <div className="overflow-x-auto">
