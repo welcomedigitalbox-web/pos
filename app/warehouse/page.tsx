@@ -8,6 +8,7 @@ import { useAuth } from "../auth-context";
 import { hasPermission } from "../permissions";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../language-context";
+import TodoStrip from "./todo-strip";
 
 function fmt(n: number) {
   return n.toLocaleString() + " MMK";
@@ -181,6 +182,8 @@ export default function WarehousePage() {
     <div className="pt-4">
       <h2 className="font-semibold text-lg mb-1">🏭 {t("warehouse_currentStockTitle")}</h2>
       <p className="text-sm text-slate-500 mb-4">{t("warehouse_currentStockSubtitle")}</p>
+
+      <TodoStrip whId={whId} stores={stores} />
 
       <div className="flex flex-wrap gap-2 mb-4">
         {warehouses.length > 1 && (
