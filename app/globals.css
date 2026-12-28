@@ -116,11 +116,11 @@ body {
   }
   /* Side menu in the soft brand orange, the work area in white. */
   aside.bg-white:not(input):not(select):not(textarea):not(button) {
-    background-color: #fff9f4 !important;
-    border-color: #ffeddd !important;
+    background-color: #ffffff !important;
+    border-color: #eeeeee !important;
   }
   aside.bg-white {
-    box-shadow: 0 0 30px rgba(255, 115, 2, 0.12);
+    box-shadow: 0 0 12px rgba(0, 0, 0, 0.06);
   }
   aside a:hover, aside button:hover {
     background-color: rgba(255, 115, 2, 0.06) !important;
