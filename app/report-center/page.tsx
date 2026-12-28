@@ -22,6 +22,10 @@ type Head = {
   cashier: string | null; salesman: string | null; customer: string | null;
   subtotal: number; foc: number; discount: number; tax: number; cash: number; other: number; credit: number;
 };
+type Move = {
+  doc_ref: string; move_date: string; store_id: string; other_store: string | null; party: string | null; who: string | null;
+  sku: string | null; item: string; category: string | null; qty: number; unit_cost: number | null; amount: number | null; note: string | null;
+};
 type Pay = { sale_ref: string; cashier: string | null; store_id: string; paid_at: string; trans_no: string; method: string; amount: number };
 type Ret = {
   return_no: string; return_date: string; store_id: string; customer: string | null;
@@ -41,7 +45,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer"; // read something other than the sale lines
   pivot?: { by: "month" | "day"; val: (l: Line) => number };
   key?: (l: Line) => string;            // sum lines sharing this key; none = one row per line
   heading?: (l: Line) => string;        // group heading
@@ -86,6 +90,9 @@ const xcol = (label: string, k: number): Col => ({ label, right: true, total: tr
 const FOC = xcol("FOC", 0), DISC = xcol("Discount", 1), TAX = xcol("Tax", 2), CASH = xcol("Cash", 3), OTHER = xcol("Other Pay", 4), CREDIT = xcol("Credit", 5);
 const TOTAL: Col = { label: "Total Amount", right: true, total: true, get: (g) => n0(g.amount) };
 const PAID: Col = { label: "Paid Amount", right: true, total: true, get: (g) => n0((g.x?.[3] || 0) + (g.x?.[4] || 0)) };
+const MOVE_KINDS = ["purchase", "adjust", "transfer"];
+const purPrice: Col = { label: "Pur Price", right: true, get: (g) => n0(g.qty ? g.amount / g.qty : 0) };
+const sign = (l: Line) => (l.qty < 0 ? "Decrease" : "Increase");
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const pvCols = (labels: string[], fmt: (v: number) => string): Col[] => [
   ...labels.map((m, i) => ({ label: m, right: true, total: true, get: (g: Agg) => { const v = g.pv?.[i] || 0; return v ? fmt(v) : ""; } }) as Col),
@@ -171,6 +178,31 @@ const DEFS: Def[] = [
     cols: [{ label: "Invoice No", get: (g) => g.a.sale_ref }, { label: "User", get: (g) => g.a.cashier || "" }, { label: "Location", get: (g) => g.a.store_id },
       { label: "Transaction Time", get: (g) => g.a.payment_method || "" }, { label: "Transaction No", get: (g) => g.a.item },
       { label: "Method", get: (g) => g.a.channel || "" }, { ...C.amount, label: "Amount" }] },
+  { id: "pur-code", group: "Purchase", title: "Purchase (By Code)", src: "purchase", cost: true, key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "pur-detail", group: "Purchase", title: "Purchase (By Detail)", src: "purchase", cost: true, heading: cat,
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Doc", get: (g) => g.a.sale_ref }, C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "pur-supplier", group: "Purchase", title: "Purchase (By Supplier)", src: "purchase", cost: true, key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
+    totalLabel: "Supplier Total", heading: (l) => l.customer || "No supplier", cols: [C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "pur-invoice", group: "Purchase", title: "Purchase (By Each Invoice)", src: "purchase", cost: true, totalLabel: "Invoice Total",
+    heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.customer || "No supplier"}`, cols: [C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "pur-amount", group: "Purchase", title: "Purchase Amount Only", src: "purchase", cost: true, key: (l) => l.sale_date + "|" + (l.customer || ""),
+    sort: (x, y) => (x.a.sale_date + (x.a.customer || "")).localeCompare(y.a.sale_date + (y.a.customer || "")),
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Supplier", get: (g) => g.a.customer || "" }, C.qty, C.amount] },
+  { id: "pur-top-supplier", group: "Purchase", title: "Top Purchase By Supplier", src: "purchase", cost: true, top: true, key: (l) => l.customer || "",
+    sort: (x, y) => y.amount - x.amount,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, { label: "Supplier", get: (g) => g.a.customer || "No supplier" }, C.amount] },
+  { id: "adj-code", group: "Adjustment", title: "Adjust (By Code)", src: "adjust", cost: true, key: (l) => sign(l) + "|" + (l.sku || l.item), heading: sign,
+    cols: [C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "adj-invoice", group: "Adjustment", title: "Adjustment (By Each Invoice)", src: "adjust", cost: true, totalLabel: "Adjustment Total",
+    heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.store_id}  |  ${l.channel || ""}`, cols: [C.code, C.desc, C.qty, purPrice, C.amount] },
+  { id: "trf-code", group: "Transfer", title: "Transfer (By Code)", src: "transfer", key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, C.qty] },
+  { id: "trf-detail", group: "Transfer", title: "Transfer (By Detail)", src: "transfer", heading: cat,
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Doc", get: (g) => g.a.sale_ref }, { label: "From", get: (g) => g.a.store_id },
+      { label: "To", get: (g) => g.a.payment_method || "" }, C.code, C.desc, C.qty] },
+  { id: "trf-invoice", group: "Transfer", title: "Transfer (By Each Invoice)", src: "transfer", totalLabel: "Transfer Total",
+    heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.store_id} to ${l.payment_method || ""}`, cols: [C.code, C.desc, C.qty] },
   { id: "rin-code", group: "Return In", title: "ReturnIn (By Code)", src: "returns", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
   { id: "rin-customer", group: "Return In", title: "ReturnIn (By Customer)", src: "returns", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
@@ -234,6 +266,8 @@ export default function ReportCenterPage() {
       const args = { p_from: from, p_to: to, p_stores: store === "__shops__" ? shopIds : store ? [store] : null };
       const heads = def.src === "heads" ? await pull<Head>("rpt_sale_heads", args) : [];
       const pays = def.src === "payments" ? await pull<Pay>("rpt_payment_lines", args) : [];
+      const moves = def.src && MOVE_KINDS.includes(def.src)
+        ? await pull<Move>("rpt_move_lines", { ...args, p_kind: def.src }) : [];
       const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines([
@@ -242,6 +276,12 @@ export default function ReportCenterPage() {
           cashier: h.cashier, salesman: h.salesman, customer: h.customer, payment_method: null, channel: null,
           sku: null, item: "", category: null, qty: 1, unit_price: Number(h.subtotal), amount: Number(h.subtotal), cost: null, is_foc: false,
           extra: [Number(h.foc), Number(h.discount), Number(h.tax), Number(h.cash), Number(h.other), Number(h.credit)],
+        })),
+        ...moves.map((m, i): Line => ({
+          sale_id: String(i), sale_ref: m.doc_ref, sale_date: m.move_date, store_id: m.store_id,
+          cashier: m.who, salesman: null, customer: m.party, payment_method: m.other_store, channel: m.note,
+          sku: m.sku, item: m.item, category: m.category, qty: Number(m.qty), unit_price: Number(m.unit_cost || 0),
+          amount: Number(m.amount || 0), cost: null, is_foc: false,
         })),
         ...pays.map((p, i): Line => ({
           sale_id: String(i), sale_ref: p.sale_ref, sale_date: p.paid_at.slice(0, 10), store_id: p.store_id,
