@@ -47,10 +47,18 @@ export default function GpReportPage() {
 
   async function load() {
     setLoading(true);
-    const { data } = await supabase.rpc("product_gp_report", {
-      p_from: from, p_to: to, p_store: store || null,
-    });
-    setRows((data as Row[]) || []);
+    // The server returns at most 1000 rows per call, and this report has one
+    // row per product, so read it page by page.
+    const all: Row[] = [];
+    for (let at = 0; ; at += 1000) {
+      const { data } = await supabase.rpc("product_gp_report", {
+        p_from: from, p_to: to, p_store: store || null,
+      }).range(at, at + 999);
+      const page = (data as Row[]) || [];
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    setRows(all);
     setLoading(false);
   }
 

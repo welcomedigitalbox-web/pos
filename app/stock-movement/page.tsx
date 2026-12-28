@@ -65,14 +65,23 @@ export default function StockLedgerPage() {
     let live = true;
     setLoading(true);
     setErr("");
-    supabase
-      .rpc("stock_ledger", { p_from: from, p_to: to, p_store: locId })
-      .then(({ data, error }) => {
-        if (!live) return;
-        if (error) setErr(error.message);
-        setRows((data as Row[]) || []);
-        setLoading(false);
-      });
+    (async () => {
+      const all: Row[] = [];
+      let error: { message: string } | null = null;
+      for (let at = 0; ; at += 1000) {
+        const res = await supabase
+          .rpc("stock_ledger", { p_from: from, p_to: to, p_store: locId })
+          .range(at, at + 999);
+        if (res.error) { error = res.error; break; }
+        const page = (res.data as Row[]) || [];
+        all.push(...page);
+        if (page.length < 1000) break;
+      }
+      if (!live) return;
+      if (error) setErr(error.message);
+      setRows(all);
+      setLoading(false);
+    })();
     return () => { live = false; };
   }, [locId, from, to]);
 
