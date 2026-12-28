@@ -6,7 +6,7 @@ import { AuthProvider } from "./auth-context";
 import { LanguageProvider } from "./language-context";
 
 export const metadata: Metadata = {
-  title: "EDU Business",
+  title: "EBH Business",
   description: "POS system for Edu Baby House",
 };
 

@@ -350,7 +350,7 @@ export default function Nav() {
                 <Menu size={22} strokeWidth={1.5} />
               </button>
               <Link href="/" className="font-semibold text-base sm:text-lg truncate">
-                <span className="inline-flex flex-col leading-tight"><span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EDU</span><span className="text-blue-600 font-bold">Business</span></span><span className="text-[10px] font-normal text-slate-400 mt-0.5">Developed By Thukha</span></span>
+                <span className="inline-flex flex-col leading-tight"><span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EBH</span><span className="text-blue-600 font-bold">Business</span></span><span className="text-[10px] font-normal text-slate-400 mt-0.5">Developed By Thukha</span></span>
               </Link>
             </div>
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">

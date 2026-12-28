@@ -1,8 +1,26 @@
 :root { color-scheme: light; }
 @import "tailwindcss";
 
+/* Edu Baby House (EBH) brand: the logo orange is #FF7302 (500). The screens
+   are written with Tailwind's blue-*, so the blue scale is pointed at the
+   orange scale here and every button, link and highlight follows. 600 and
+   700 are deeper on purpose so white button text and small links stay readable. */
+@theme {
+  --color-blue-50: #fff6ee;
+  --color-blue-100: #ffe8d4;
+  --color-blue-200: #ffcfa8;
+  --color-blue-300: #ffb072;
+  --color-blue-400: #ff9340;
+  --color-blue-500: #ff7302;
+  --color-blue-600: #d9540a;
+  --color-blue-700: #b13a0a;
+  --color-blue-800: #8f2f0b;
+  --color-blue-900: #702a0f;
+  --color-blue-950: #3d1405;
+}
+
 :root {
-  --background: #ffffff;
+  --background: #fffaf5;
   --foreground: #171717;
 }
 
@@ -86,22 +104,22 @@ body {
 }
 
 /* ============================================
-   Glass look: soft blue backdrop, frosted white panels.
+   Glass look: soft warm backdrop, frosted white panels.
    Screen only, so receipts and labels still print flat.
    ============================================ */
 @media screen {
   body {
-    background: #ffffff;
+    background: #fffaf5;
   }
   .bg-white:not(input):not(select):not(textarea):not(button) {
     background-color: #ffffff !important;
   }
   aside.bg-white {
-    box-shadow: 0 0 30px rgba(59, 130, 246, 0.10);
+    box-shadow: 0 0 30px rgba(255, 115, 2, 0.12);
   }
   .rounded-2xl.bg-white,
   .rounded-xl.bg-white {
-    box-shadow: 0 8px 28px rgba(30, 64, 175, 0.08);
+    box-shadow: 0 8px 28px rgba(194, 65, 12, 0.08);
   }
   input, select, textarea {
     background-color: rgba(255, 255, 255, 0.85);
