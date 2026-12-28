@@ -8,11 +8,13 @@ import * as XLSX from "xlsx";
 import { useAuth } from "../auth-context";
 import { hasPermission } from "../permissions";
 
-type Product = { id: string; sku: string | null; name: string; price: number | null };
+type Product = { id: string; sku: string | null; name: string; price: number | null; wholesale_price?: number | null };
 type Row = {
   id: string; product_id: string; new_price: number; effective_on: string;
   note: string | null; created_by: string | null; applied_at: string | null;
   old_price: number | null;
+  new_wholesale_price?: number | null;
+  old_wholesale_price?: number | null;
 };
 
 const money = (n: number | null | undefined) =>
@@ -111,6 +113,7 @@ export default function PriceSchedulePage() {
   // it already arrives from the supplier.
   const [impRows, setImpRows] = useState<
     { sku: string; name: string; product_id: string | null; now: number | null;
+      now_ws: number | null; new_ws: number;
       new_price: number; on: string; note: string; ok: boolean; why: string }[]
   >([]);
   const [impBusy, setImpBusy] = useState(false);
@@ -219,13 +222,13 @@ export default function PriceSchedulePage() {
   // column anyone has to touch is the new price.
   async function downloadTemplate() {
     setImpBusy(true);
-    const all = await fetchAllProducts<Product>("id, sku, name, price", true);
-    const head = ["SKU", "Product", "Price now", "New price", "Starts on (YYYY-MM-DD)", "Note"];
+    const all = await fetchAllProducts<Product>("id, sku, name, price, wholesale_price", true);
+    const head = ["SKU", "Product", "Price now", "New price", "Wholesale now", "New wholesale price", "Starts on (YYYY-MM-DD)", "Note"];
     const body = all
       .filter((p) => p.sku)
-      .map((p) => [p.sku, p.name, Number(p.price) || 0, "", "", ""]);
+      .map((p) => [p.sku, p.name, Number(p.price) || 0, "", Number(p.wholesale_price) || 0, "", "", ""]);
     const ws = XLSX.utils.aoa_to_sheet([head, ...body]);
-    ws["!cols"] = [{ wch: 16 }, { wch: 46 }, { wch: 12 }, { wch: 12 }, { wch: 22 }, { wch: 28 }];
+    ws["!cols"] = [{ wch: 16 }, { wch: 46 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 18 }, { wch: 22 }, { wch: 28 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Price schedule");
     XLSX.writeFile(wb, `price-schedule-${new Date().toISOString().slice(0, 10)}.xlsx`);
@@ -256,7 +259,7 @@ export default function PriceSchedulePage() {
     const sheet = wb.Sheets["Price schedule"] || wb.Sheets[wb.SheetNames[0]];
     const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
 
-    const all = await fetchAllProducts<Product>("id, sku, name, price", true);
+    const all = await fetchAllProducts<Product>("id, sku, name, price, wholesale_price", true);
     const bySku = new Map(all.filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p]));
     const today = new Date().toISOString().slice(0, 10);
 
@@ -264,13 +267,16 @@ export default function PriceSchedulePage() {
       const sku = String(r["SKU"] ?? r["sku"] ?? "").trim();
       const hit = bySku.get(sku.toLowerCase());
       const np = Number(String(r["New price"] ?? r["new_price"] ?? "").toString().replace(/[, ]/g, ""));
+      const nw = Number(String(r["New wholesale price"] ?? r["new_wholesale_price"] ?? "").toString().replace(/[, ]/g, "")) || 0;
       const on = readDate(r["Starts on (YYYY-MM-DD)"] ?? r["Starts on"] ?? r["starts_on"]);
       const row = {
         sku,
         name: hit?.name || String(r["Product"] ?? ""),
         product_id: hit?.id ?? null,
         now: hit?.price ?? null,
-        new_price: np,
+        now_ws: hit?.wholesale_price ?? null,
+        new_ws: nw,
+        new_price: np || 0,
         on,
         note: String(r["Note"] ?? r["note"] ?? "").trim(),
         ok: true,
@@ -278,12 +284,14 @@ export default function PriceSchedulePage() {
       };
       if (!sku) { row.ok = false; row.why = "no SKU"; }
       else if (!hit) { row.ok = false; row.why = "SKU not found"; }
-      else if (!np || np <= 0) { row.ok = false; row.why = "no new price"; }
+      else if (!(np > 0) && !(nw > 0)) { row.ok = false; row.why = "no new price"; }
       else if (!on) { row.ok = false; row.why = "no start date"; }
       else if (on < today) { row.ok = false; row.why = "start date is in the past"; }
-      else if (Number(hit.price) === np) { row.ok = false; row.why = "same as the price now"; }
+      else if ((!(np > 0) || Number(hit.price) === np) && (!(nw > 0) || Number(hit.wholesale_price) === nw)) {
+        row.ok = false; row.why = "same as the price now";
+      }
       return row;
-    }).filter((r) => r.sku || r.new_price);
+    }).filter((r) => r.sku || r.new_price || r.new_ws);
 
     setImpRows(out);
     setImpMsg(`${out.length} rows · ${out.filter((r) => r.ok).length} ready · ${out.filter((r) => !r.ok).length} to fix`);
@@ -300,7 +308,8 @@ export default function PriceSchedulePage() {
     for (let i = 0; i < good.length; i += 400) {
       const chunk = good.slice(i, i + 400).map((r) => ({
         product_id: r.product_id,
-        new_price: r.new_price,
+        new_price: r.new_price > 0 ? r.new_price : null,
+        new_wholesale_price: r.new_ws > 0 ? r.new_ws : null,
         effective_on: r.on,
         note: r.note || "bulk import",
         created_by: profile?.email || null,
@@ -508,7 +517,10 @@ export default function PriceSchedulePage() {
                     <td className="px-3 py-1.5 font-mono">{r.sku || "-"}</td>
                     <td className="px-3 py-1.5">{r.name || "-"}</td>
                     <td className="px-3 py-1.5 text-right text-slate-500">{money(r.now)}</td>
-                    <td className="px-3 py-1.5 text-right font-medium">{money(r.new_price)}</td>
+                    <td className="px-3 py-1.5 text-right font-medium">
+                      {r.new_price > 0 ? money(r.new_price) : "-"}
+                      {r.new_ws > 0 && <span className="block text-xs font-normal text-slate-400">Wholesale {money(r.new_ws)}</span>}
+                    </td>
                     <td className="px-3 py-1.5">{r.on || "-"}</td>
                     <td className="px-3 py-1.5 text-red-600">{r.why}</td>
                   </tr>
@@ -551,7 +563,10 @@ export default function PriceSchedulePage() {
                 <td className="px-3 py-2 text-right text-slate-500">
                   {money(names[r.product_id]?.price)}
                 </td>
-                <td className="px-3 py-2 text-right font-medium">{money(r.new_price)}</td>
+                <td className="px-3 py-2 text-right font-medium">
+                  {r.new_price != null ? money(r.new_price) : "-"}
+                  {r.new_wholesale_price != null && <span className="block text-xs font-normal text-slate-400">Wholesale {money(r.new_wholesale_price)}</span>}
+                </td>
                 <td className="px-3 py-2">{r.effective_on}</td>
                 <td className="px-3 py-2 text-xs text-slate-400">{r.created_by}</td>
                 <td className="px-3 py-2 text-right">
@@ -577,7 +592,10 @@ export default function PriceSchedulePage() {
                   <tr key={r.id}>
                     <td className="px-3 py-2">{names[r.product_id]?.name || r.product_id}</td>
                     <td className="px-3 py-2 text-right text-slate-400">{money(r.old_price)}</td>
-                    <td className="px-3 py-2 text-right">{money(r.new_price)}</td>
+                    <td className="px-3 py-2 text-right">
+                      {r.new_price != null ? money(r.new_price) : "-"}
+                      {r.new_wholesale_price != null && <span className="block text-xs text-slate-400">Wholesale {money(r.new_wholesale_price)}</span>}
+                    </td>
                     <td className="px-3 py-2">{r.effective_on}</td>
                     <td className="px-3 py-2 text-xs text-slate-400">{r.created_by}</td>
                   </tr>
