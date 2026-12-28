@@ -26,12 +26,15 @@ type Ret = {
 type Agg = {
   a: Line; n: number; qty: number; amount: number; cost: number;
   retQty: number; retAmt: number; retCost: number;
+  pv?: number[];                         // month (12) or day (31) buckets
 };
 type Col = { label: string; right?: boolean; total?: boolean; get: (g: Agg, i: number, grand: Agg) => string | number };
 type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
+  src?: "returns";                      // read the return lines instead of the sale lines
+  pivot?: { by: "month" | "day"; val: (l: Line) => number };
   key?: (l: Line) => string;            // sum lines sharing this key; none = one row per line
   heading?: (l: Line) => string;        // group heading
   totalLabel?: string;                  // BI wording for each group total
@@ -69,6 +72,15 @@ const gpCols = (first: Col[]): Col[] => [
   { label: "Margin", right: true, total: true, get: (g) => pct(sale(g) ? ((sale(g) - costOf(g)) * 100) / sale(g) : NaN) },
   { label: "%", right: true, get: (g, _i, t) => { const tp = sale(t) - costOf(t); return pct(tp ? ((sale(g) - costOf(g)) * 100) / tp : NaN); } },
 ];
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const pvCols = (labels: string[], fmt: (v: number) => string): Col[] => [
+  ...labels.map((m, i) => ({ label: m, right: true, total: true, get: (g: Agg) => { const v = g.pv?.[i] || 0; return v ? fmt(v) : ""; } }) as Col),
+  { label: "Total", right: true, total: true, get: (g: Agg) => fmt((g.pv || []).reduce((a, b) => a + b, 0)) } as Col,
+];
+const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
+const qtyOf = (l: Line) => l.qty;
+const profitOf = (l: Line) => l.amount - (l.cost || 0);
 
 const DEFS: Def[] = [
   { id: "sales-code", group: "Sales", title: "Sales (By Code)", key: (l) => l.sku || l.item, heading: cat,
@@ -118,6 +130,32 @@ const DEFS: Def[] = [
     cols: gpCols([C.code, C.desc]) },
   { id: "gp-customer", group: "Gross Profit", title: "Gross Profit (By Customer)", cost: true, returns: true, key: (l) => l.customer || "",
     cols: gpCols([{ label: "Customer", get: (g) => g.a.customer || "" }]) },
+  { id: "gp-monthly", group: "Gross Profit", title: "Gross Profit Monthly", cost: true, key: (l) => l.sku || l.item, heading: cat,
+    pivot: { by: "month", val: profitOf }, cols: [C.code, { ...C.desc, label: "Name" }, ...pvCols(MONTHS, n0)] },
+  { id: "sale-monthly-qty", group: "Sales", title: "Sale Monthly Qty", key: cat, pivot: { by: "month", val: qtyOf },
+    cols: [{ label: "Class", get: (g) => cat(g.a) }, ...pvCols(MONTHS, q2)] },
+  { id: "sale-monthly-qty-loc", group: "Sales", title: "Sale Monthly Qty (With Location)", key: (l) => cat(l) + "|" + l.store_id,
+    pivot: { by: "month", val: qtyOf },
+    sort: (x, y) => (cat(x.a) + x.a.store_id).localeCompare(cat(y.a) + y.a.store_id),
+    cols: [{ label: "Class", get: (g) => cat(g.a) }, { label: "Location", get: (g) => g.a.store_id }, ...pvCols(MONTHS, q2)] },
+  { id: "sale-daily-qty", group: "Sales", title: "Sale Daily Qty", key: cat, pivot: { by: "day", val: qtyOf },
+    cols: [{ label: "Class", get: (g) => cat(g.a) }, ...pvCols(DAYS, q2)] },
+  { id: "bottom-code", group: "Sales", title: "Bottom Sales", top: true, key: (l) => l.sku || l.item,
+    sort: (x, y) => x.amount - y.amount,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "least-item", group: "Sales", title: "Least Sale Item Report (By Each Item)", top: true, key: (l) => l.sku || l.item,
+    sort: (x, y) => x.qty - y.qty,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, C.code, C.desc, C.qty, C.amount] },
+  { id: "rin-code", group: "Return In", title: "ReturnIn (By Code)", src: "returns", key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "rin-customer", group: "Return In", title: "ReturnIn (By Customer)", src: "returns", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
+    totalLabel: "Customer Total", heading: (l) => l.customer || "Walk-in customer", cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "rin-detail", group: "Return In", title: "ReturnIn (By Detail)", src: "returns", heading: cat,
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, C.code, C.desc, C.qty, C.price, C.amount,
+      { label: "Type", get: (g) => g.a.channel || "" }] },
+  { id: "rin-invoice", group: "Return In", title: "ReturnIn (By Each Invoice)", src: "returns", totalLabel: "Return Total",
+    heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.customer || ""}`,
+    cols: [C.code, C.desc, C.qty, C.price, C.amount] },
 ];
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
@@ -167,8 +205,8 @@ export default function ReportCenterPage() {
     try {
       const shopIds = stores.filter((x) => !x.is_warehouse && x.is_active !== false).map((x) => x.id);
       const args = { p_from: from, p_to: to, p_stores: store === "__shops__" ? shopIds : store ? [store] : null };
-      const l = await pull<Line>("rpt_sales_lines", args);
-      const r = def.returns ? await pull<Ret>("rpt_return_lines", args) : [];
+      const l = def.src === "returns" ? [] : await pull<Line>("rpt_sales_lines", args);
+      const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines(l.map((x) => ({ ...x, qty: Number(x.qty), unit_price: Number(x.unit_price), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
       setRets(r.map((x) => ({ ...x, qty: Number(x.qty), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
       setShown({ from, to, store, printed: new Date().toLocaleString("sv-SE", { timeZone: "Asia/Yangon" }) });
@@ -178,13 +216,26 @@ export default function ReportCenterPage() {
 
   // Build the printed rows for the chosen report.
   const view = useMemo(() => {
-    const src = def.where ? lines.filter(def.where) : lines;
+    const base: Line[] = def.src === "returns"
+      ? rets.map((r) => ({
+          sale_id: r.return_no, sale_ref: r.return_no, sale_date: r.return_date, store_id: r.store_id,
+          cashier: null, salesman: null, customer: r.customer, payment_method: null,
+          channel: r.good ? "Good" : "Damaged", sku: r.sku, item: r.item, category: r.category,
+          qty: r.qty, unit_price: r.qty ? r.amount / r.qty : 0, amount: r.amount, cost: r.cost, is_foc: false,
+        }))
+      : lines;
+    const src = def.where ? base.filter(def.where) : base;
     const map = new Map<string, Agg>();
     src.forEach((l, i) => {
       const k = def.key ? def.key(l) : String(i);
       let g = map.get(k);
       if (!g) { g = empty(l); map.set(k, g); }
       g.n += 1; g.qty += l.qty; g.amount += l.amount; g.cost += l.cost || 0;
+      if (def.pivot) {
+        const at = def.pivot.by === "month" ? Number(l.sale_date.slice(5, 7)) - 1 : Number(l.sale_date.slice(8, 10)) - 1;
+        g.pv = g.pv || new Array(def.pivot.by === "month" ? 12 : 31).fill(0);
+        g.pv[at] += def.pivot.val(l);
+      }
     });
     if (def.returns) {
       rets.forEach((r) => {
@@ -209,7 +260,9 @@ export default function ReportCenterPage() {
     });
     const sum = (list: Agg[]): Agg => list.reduce((t, g) => {
       t.n += g.n; t.qty += g.qty; t.amount += g.amount; t.cost += g.cost;
-      t.retQty += g.retQty; t.retAmt += g.retAmt; t.retCost += g.retCost; return t;
+      t.retQty += g.retQty; t.retAmt += g.retAmt; t.retCost += g.retCost;
+      if (g.pv) { t.pv = t.pv || new Array(g.pv.length).fill(0); g.pv.forEach((v, k) => { t.pv![k] += v; }); }
+      return t;
     }, empty(list[0]?.a || ({ item: "" } as Line)));
     const ordered = Array.from(groups.entries()).sort((x, y) => x[0].localeCompare(y[0]));
     return { groups: ordered.map(([h, list]) => ({ h, list, total: sum(list) })), grand: sum(rows), count: rows.length };
@@ -250,7 +303,7 @@ export default function ReportCenterPage() {
   // so the rule is added for the print and removed afterwards.
   function printReport() {
     const st = document.createElement("style");
-    st.textContent = '@page { size: A4; margin: 12mm 10mm 16mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; } }';
+    st.textContent = `@page { size: ${def.pivot ? "A4 landscape" : "A4"}; margin: 12mm 10mm 16mm; @bottom-right { content: "Page " counter(page) " of " counter(pages); font-size: 9pt; } }`;
     document.head.appendChild(st);
     const done = () => { st.remove(); window.removeEventListener("afterprint", done); };
     window.addEventListener("afterprint", done);
@@ -284,7 +337,7 @@ export default function ReportCenterPage() {
         <label className="text-sm">From <input type="date" className="ml-1 rounded border p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm">To <input type="date" className="ml-1 rounded border p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {def.top && (
-          <label className="text-sm">Top <input type="number" min={1} placeholder="All" className="ml-1 w-20 rounded border p-1" value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
+          <label className="text-sm">{def.id.startsWith("bottom") || def.id.startsWith("least") ? "Bottom" : "Top"} <input type="number" min={1} placeholder="All" className="ml-1 w-20 rounded border p-1" value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
         )}
         <button disabled={busy} onClick={run} className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50">{busy ? "Loading..." : "Run"}</button>
         {shown && view.count > 0 && (
@@ -309,7 +362,7 @@ export default function ReportCenterPage() {
             </div>
           </div>
           <div className="overflow-x-auto rounded border bg-white print:border-0">
-            <table className="w-full text-sm">
+            <table className={"w-full " + (def.pivot ? "text-xs" : "text-sm")}>
               <thead className="bg-gray-50 text-left">
                 <tr>{cols.map((c) => <th key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>{c.label}</th>)}</tr>
               </thead>
