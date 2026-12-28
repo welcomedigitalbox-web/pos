@@ -128,6 +128,11 @@ export default function PoConfirmPage() {
       const n = qtyOf(r);
       if (isNaN(n) || n < 0) return setErr(`How many did you count of ${names[r.po_item_id]?.product || "a line"}?`);
     }
+    for (const r of lines) {
+      if (qtyOf(r) < Number(r.qty) && !(note[r.id] || "").trim()) {
+        return setErr(`${names[r.po_item_id]?.product || "A line"} is short: write why in the note.`);
+      }
+    }
     const short = lines.reduce((s, r) => s + Math.max(0, Number(r.qty) - qtyOf(r)), 0);
     const over = lines.reduce((s, r) => s + Math.max(0, qtyOf(r) - Number(r.qty)), 0);
     const differ = lines.filter((r) => qtyOf(r) !== Number(r.qty)).length;
