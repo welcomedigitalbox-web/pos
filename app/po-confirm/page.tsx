@@ -56,6 +56,7 @@ export default function PoConfirmPage() {
   const [names, setNames] = useState<Record<string, { product: string; sku: string; po: string }>>({});
   const [skip, setSkip] = useState<Record<string, boolean>>({});
   const [q, setQ] = useState<Record<string, string>>({});
+  const [open, setOpen] = useState<Record<string, boolean>>({});
   const [counted, setCounted] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState("");
@@ -203,14 +204,22 @@ export default function PoConfirmPage() {
               });
               const here = g.rows.filter((r) => !skip[r.id]);
               const differ = here.filter((r) => qtyOf(r) !== Number(r.qty)).length;
+              const isOpen = open[g.po_id] ?? groups.length === 1;
+              const pieces = g.rows.reduce((n, r) => n + Number(r.qty || 0), 0);
               return (
                 <section key={g.po_id} className="border border-slate-200 rounded-lg bg-white">
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 p-3 border-b border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setOpen((m) => ({ ...m, [g.po_id]: !isOpen }))}
+                    className="w-full flex flex-wrap items-center gap-x-3 gap-y-1 p-3 text-left"
+                  >
+                    <span className="text-slate-400 w-4">{isOpen ? "▾" : "▸"}</span>
                     <span className="font-semibold">{g.po || "Purchase order"}</span>
                     <span className="text-xs text-slate-500">→ {Array.from(g.stores).join(", ")}</span>
-                    <span className="text-xs text-slate-400">{g.rows.length} line(s)</span>
+                    <span className="text-xs text-slate-400">{g.rows.length} line(s) · {money(pieces)} piece(s)</span>
                     <span className="ml-auto text-xs text-slate-400">{g.by} · {when(g.at)}</span>
-                  </div>
+                  </button>
+                  {isOpen && (<div className="border-t border-slate-100">
 
                   <div className="flex flex-wrap items-center gap-2 px-3 pt-3">
                     <input
@@ -298,6 +307,7 @@ export default function PoConfirmPage() {
                       {busy === g.po_id ? "Working..." : `Confirm ${here.length} line(s)`}
                     </button>
                   </div>
+                  </div>)}
                 </section>
               );
             })}
