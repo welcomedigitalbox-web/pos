@@ -356,79 +356,90 @@ export default function ReportCenterPage() {
 
   const groupsOfDefs = Array.from(new Set(defs.map((d) => d.group)));
 
-  return (
-    <div className="mx-auto max-w-6xl p-4">
-      <h1 className="text-xl font-semibold print:hidden">Report Center</h1>
-      <p className="mb-3 text-sm text-gray-500 print:hidden">Pick a report, a store and the dates, then Run. Excel and Print give the same figures.</p>
+  const inp = "h-9 rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-800 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100";
+  const th = "px-3 py-2 text-xs font-medium uppercase tracking-wide text-gray-400 ";
+  const tdc = (right?: boolean) => "px-3 py-2 " + (right ? "text-right tabular-nums" : "");
 
-      <div className="mb-3 flex flex-wrap items-end gap-2 print:hidden">
-        <label className="text-sm">Group
-          <select className="ml-1 rounded border p-1" value={grp}
-            onChange={(e) => { setGrp(e.target.value); setId(defs.find((d) => d.group === e.target.value)?.id || ""); }}>
-            {groupsOfDefs.map((g) => <option key={g} value={g}>{g}</option>)}
-          </select>
-        </label>
-        <label className="text-sm">Report
-          <select className="ml-1 rounded border p-1" value={def.id} onChange={(e) => setId(e.target.value)}>
-            {inGroup.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
-          </select>
-        </label>
-        <label className="text-sm">Store
-          <select className="ml-1 rounded border p-1" value={store} onChange={(e) => setStore(e.target.value)}>
-            <option value="">All stores</option>
-            <option value="__shops__">All shops (no warehouse)</option>
-            {stores.filter((s) => s.is_active !== false && s.id !== "TRANSIT_WH").map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
-          </select>
-        </label>
-        <label className="text-sm">From <input type="date" className="ml-1 rounded border p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label className="text-sm">To <input type="date" className="ml-1 rounded border p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-        {def.top && (
-          <label className="text-sm">{def.id.startsWith("bottom") || def.id.startsWith("least") ? "Bottom" : "Top"} <input type="number" min={1} placeholder="All" className="ml-1 w-20 rounded border p-1" value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
-        )}
-        <button disabled={busy} onClick={run} className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50">{busy ? "Loading..." : "Run"}</button>
-        {shown && view.count > 0 && (
-          <>
-            <button onClick={exportXlsx} className="rounded border px-3 py-1.5 text-sm">Excel</button>
-            <button onClick={printReport} className="rounded border px-3 py-1.5 text-sm">Print</button>
-          </>
-        )}
+  return (
+    <div className="mx-auto max-w-6xl bg-white px-6 py-6">
+      <div className="print:hidden">
+        <h1 className="text-lg font-semibold text-gray-900">Report Center</h1>
+        <div className="mt-5 flex flex-wrap items-end gap-3">
+          <Field label="Group">
+            <select className={inp} value={grp}
+              onChange={(e) => { setGrp(e.target.value); setId(defs.find((d) => d.group === e.target.value)?.id || ""); }}>
+              {groupsOfDefs.map((g) => <option key={g} value={g}>{g}</option>)}
+            </select>
+          </Field>
+          <Field label="Report">
+            <select className={inp + " min-w-[240px]"} value={def.id} onChange={(e) => setId(e.target.value)}>
+              {inGroup.map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+            </select>
+          </Field>
+          <Field label="Store">
+            <select className={inp} value={store} onChange={(e) => setStore(e.target.value)}>
+              <option value="">All stores</option>
+              <option value="__shops__">All shops (no warehouse)</option>
+              {stores.filter((s) => s.is_active !== false && s.id !== "TRANSIT_WH").map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
+            </select>
+          </Field>
+          <Field label="From"><input type="date" className={inp} value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+          <Field label="To"><input type="date" className={inp} value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+          {def.top && (
+            <Field label={def.id.startsWith("bottom") || def.id.startsWith("least") ? "Bottom" : "Top"}>
+              <input type="number" min={1} placeholder="All" className={inp + " w-20"} value={topN} onChange={(e) => setTopN(e.target.value)} />
+            </Field>
+          )}
+          <button disabled={busy} onClick={run}
+            className="h-9 rounded-lg bg-orange-600 px-5 text-sm font-medium text-white hover:bg-orange-700 disabled:opacity-50">
+            {busy ? "Loading..." : "Run"}
+          </button>
+          {shown && view.count > 0 && (
+            <>
+              <button onClick={exportXlsx} className="h-9 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100">Excel</button>
+              <button onClick={printReport} className="h-9 rounded-lg px-3 text-sm text-gray-600 hover:bg-gray-100">Print</button>
+            </>
+          )}
+        </div>
       </div>
 
-      {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
-      {!shown && !busy && <p className="text-sm text-gray-500">Nothing run yet.</p>}
-      {shown && view.count === 0 && !busy && <p className="text-sm text-gray-500">No data for this report in that period.</p>}
+      {err && <p className="mt-4 text-sm text-red-600 print:hidden">{err}</p>}
+      {!shown && !busy && <p className="mt-16 text-center text-sm text-gray-400 print:hidden">Pick a report and press Run.</p>}
+      {shown && view.count === 0 && !busy && <p className="mt-16 text-center text-sm text-gray-400 print:hidden">No data for this report in that period.</p>}
 
       {shown && view.count > 0 && (
-        <div className="po-print">
-          <div className="mb-2 text-center">
-            <div className="text-lg font-bold">Edu Baby Shop</div>
-            <div className="text-base font-semibold">{def.title}</div>
-            <div className="text-sm text-gray-600">
-              From {dmy(shown.from)} To {dmy(shown.to)} &nbsp;|&nbsp; {storeName(shown.store)} &nbsp;|&nbsp; Printed Date {shown.printed}
+        <div className="po-print mt-8">
+          <div className="mb-4 text-center">
+            <div className="text-base font-bold text-gray-900">Edu Baby Shop</div>
+            <div className="text-sm font-semibold text-gray-800">{def.title}</div>
+            <div className="mt-0.5 text-xs text-gray-500">
+              From {dmy(shown.from)} To {dmy(shown.to)} &nbsp;·&nbsp; {storeName(shown.store)} &nbsp;·&nbsp; Printed Date {shown.printed}
             </div>
           </div>
-          <div className="overflow-x-auto rounded border bg-white print:border-0">
+          <div className="overflow-x-auto">
             <table className={"w-full " + (def.pivot ? "text-xs" : "text-sm")}>
-              <thead className="bg-gray-50 text-left">
-                <tr>{cols.map((c) => <th key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>{c.label}</th>)}</tr>
+              <thead>
+                <tr className="border-b border-gray-200 text-left">
+                  {cols.map((c) => <th key={c.label} className={th + (c.right ? "text-right" : "")}>{c.label}</th>)}
+                </tr>
               </thead>
-              <tbody>
-                <tr><td colSpan={cols.length} className="px-2 pt-2 text-xs font-medium text-gray-600">MMK</td></tr>
+              <tbody className="text-gray-800">
+                <tr><td colSpan={cols.length} className="px-3 pt-3 text-xs text-gray-400">MMK</td></tr>
                 {view.groups.map((gr) => (
-                  <GroupRows key={gr.h} gr={gr} cols={cols} grand={view.grand} label={totalLabel} />
+                  <GroupRows key={gr.h} gr={gr} cols={cols} grand={view.grand} label={totalLabel} tdc={tdc} />
                 ))}
                 {grouped && (
-                  <tr className="border-t font-semibold">
+                  <tr className="border-t border-gray-200 font-semibold">
                     {cols.map((c, i) => (
-                      <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>
+                      <td key={c.label} className={tdc(c.right)}>
                         {i === 0 ? "Currency Total" : c.total ? c.get(view.grand, 0, view.grand) : ""}
                       </td>
                     ))}
                   </tr>
                 )}
-                <tr className="border-t-2 bg-gray-50 font-semibold">
+                <tr className="border-t-2 border-gray-800 font-bold">
                   {cols.map((c, i) => (
-                    <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>
+                    <td key={c.label} className={tdc(c.right)}>
                       {i === 0 ? "Grand Total" : c.total ? c.get(view.grand, 0, view.grand) : ""}
                     </td>
                   ))}
@@ -436,30 +447,40 @@ export default function ReportCenterPage() {
               </tbody>
             </table>
           </div>
-          <div className="mt-1 text-xs text-gray-500 print:hidden">{view.count} row(s)</div>
+          <div className="mt-3 text-xs text-gray-400 print:hidden">{view.count} row(s)</div>
         </div>
       )}
     </div>
   );
 }
 
-function GroupRows({ gr, cols, grand, label }: {
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <label className="flex flex-col gap-1">
+      <span className="text-xs text-gray-400">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+function GroupRows({ gr, cols, grand, label, tdc }: {
   gr: { h: string; list: Agg[]; total: Agg }; cols: Col[]; grand: Agg; label: string;
+  tdc: (right?: boolean) => string;
 }) {
   return (
     <>
       {gr.h && (
-        <tr className="bg-orange-50"><td colSpan={cols.length} className="p-2 font-medium">{gr.h}</td></tr>
+        <tr><td colSpan={cols.length} className="px-3 pb-1 pt-5 text-xs font-semibold uppercase tracking-wide text-orange-700">{gr.h}</td></tr>
       )}
       {gr.list.map((g, i) => (
-        <tr key={i} className="border-t">
-          {cols.map((c) => <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>{c.get(g, i, grand)}</td>)}
+        <tr key={i} className="border-b border-gray-100 hover:bg-gray-50 print:hover:bg-transparent">
+          {cols.map((c) => <td key={c.label} className={tdc(c.right)}>{c.get(g, i, grand)}</td>)}
         </tr>
       ))}
       {gr.h && (
-        <tr className="border-t font-medium">
+        <tr className="font-medium text-gray-900">
           {cols.map((c, i) => (
-            <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>
+            <td key={c.label} className={tdc(c.right)}>
               {i === 0 ? label : c.total ? c.get(gr.total, 0, grand) : ""}
             </td>
           ))}
