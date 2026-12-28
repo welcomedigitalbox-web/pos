@@ -386,7 +386,7 @@ export default function PoDetailPage() {
       // at what they actually cost.
       const { error } = await supabase.rpc("receive_po_item_landed", {
         p_item: receiveRow.id,
-        p_store: receiveWhId || defaultWarehouseId,
+        p_store: receiveWhId || recvWarehouses[0]?.id || defaultWarehouseId,
         p_qty: q,
         p_unit_cost: c,
         p_expiry: receiveExpiry || null,
@@ -612,6 +612,9 @@ export default function PoDetailPage() {
   const editable = po.status !== "received" && po.status !== "cancelled";
   // Goods can only be booked in once someone has signed the order off
   const canReceive = po.status !== "draft" && po.status !== "cancelled";
+  // Overseas orders land in Transit WH first; local ones go to a main warehouse.
+  const recvWarehouses = warehouses.filter((w) =>
+    (po as any).origin === "overseas" ? w.id === "TRANSIT_WH" : w.id !== "TRANSIT_WH");
 
   if (pageBlocked) return null;
 
@@ -634,6 +637,20 @@ export default function PoDetailPage() {
         <span className="px-2 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600">
           {t(`po_term_${po.payment_term}` as any)}
         </span>
+        <select
+          className="px-2 py-0.5 rounded text-xs font-medium border border-slate-200 bg-white print:hidden"
+          value={(po as any).origin || "local"}
+          disabled={po.status === "cancelled" || items.some((i) => i.received_qty > 0) || pendingDecls.length > 0}
+          title="Changing this is only possible before any goods are declared or received"
+          onChange={async (e) => {
+            const { error } = await supabase.from("purchase_orders").update({ origin: e.target.value }).eq("id", po.id);
+            if (error) return showToast("❌ " + error.message);
+            await load();
+          }}
+        >
+          <option value="local">Local</option>
+          <option value="overseas">Overseas</option>
+        </select>
       </div>
       <div className="text-slate-400 text-sm mb-3">
         {supplierName} · {po.order_date}
@@ -1228,13 +1245,13 @@ export default function PoDetailPage() {
               {receiveRow.display_name} · {t("po_remaining")}: {receiveRow.qty - receiveRow.received_qty}
             </p>
 
-            {warehouses.length > 1 && (
+            {recvWarehouses.length > 1 && (
               <>
                 <label className="text-sm text-slate-600">{t("po_receiveInto")}</label>
                 <select className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm mt-1 mb-3"
-                  value={receiveWhId || defaultWarehouseId}
+                  value={receiveWhId || recvWarehouses[0]?.id || defaultWarehouseId}
                   onChange={(e) => setReceiveWhId(e.target.value)}>
-                  {warehouses.map((w) => <option key={w.id} value={w.id}>🏭 {w.name}</option>)}
+                  {recvWarehouses.map((w) => <option key={w.id} value={w.id}>🏭 {w.name}</option>)}
                 </select>
               </>
             )}

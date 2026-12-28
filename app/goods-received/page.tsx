@@ -7,7 +7,7 @@ import { useStore } from "../store-context";
 import { useAuth } from "../auth-context";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../language-context";
-import { hasPermission } from "../permissions";
+import { hasPermission, seesCost } from "../permissions";
 
 function fmt(n: number) {
   return n.toLocaleString() + " MMK";
@@ -32,6 +32,7 @@ export default function GoodsReceivedPage() {
   const { warehouses, defaultWarehouseId } = useStore();
   const [whId, setWhId] = useState("");
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const { t } = useLanguage();
   const router = useRouter();
 
@@ -156,10 +157,10 @@ export default function GoodsReceivedPage() {
           <div className="text-xs text-slate-500 uppercase">{t("po_receivedQty")}</div>
           <div className="text-xl font-bold mt-1">{summary.totalQty.toLocaleString()}</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3">
+        {cost && (<div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("goodsReceived_totalValue")}</div>
           <div className="text-lg font-bold mt-1">{fmt(summary.totalValue)}</div>
-        </div>
+        </div>)}
         <div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("nav_suppliers")}</div>
           <div className="text-xl font-bold mt-1">{summary.suppliers}</div>
@@ -175,8 +176,8 @@ export default function GoodsReceivedPage() {
               <th className="text-left px-3 py-2">{t("nav_suppliers")}</th>
               <th className="text-left px-3 py-2">{t("po_number")}</th>
               <th className="text-left px-3 py-2">{t("po_receivedQty")}</th>
-              <th className="text-left px-3 py-2">{t("stockIn_unitCost")}</th>
-              <th className="text-left px-3 py-2">{t("goodsReceived_totalValue")}</th>
+              {cost && <th className="text-left px-3 py-2">{t("stockIn_unitCost")}</th>}
+              {cost && <th className="text-left px-3 py-2">{t("goodsReceived_totalValue")}</th>}
               <th className="text-left px-3 py-2">{t("stockIn_expiryDate")}</th>
               <th className="text-left px-3 py-2">{t("po_receivedBy")}</th>
             </tr>
@@ -198,8 +199,8 @@ export default function GoodsReceivedPage() {
                   )}
                 </td>
                 <td className="px-3 py-2 font-medium">{Number(r.qty).toLocaleString()}</td>
-                <td className="px-3 py-2">{fmt(Number(r.unit_cost))}</td>
-                <td className="px-3 py-2 font-medium">{fmt(Number(r.total_cost))}</td>
+                {cost && <td className="px-3 py-2">{fmt(Number(r.unit_cost))}</td>}
+                {cost && <td className="px-3 py-2 font-medium">{fmt(Number(r.total_cost))}</td>}
                 <td className="px-3 py-2 text-slate-400 text-xs">{r.expiry_date || "-"}</td>
                 <td className="px-3 py-2 text-slate-500 text-xs">{r.received_by || "-"}</td>
               </tr>

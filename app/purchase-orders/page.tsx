@@ -52,6 +52,7 @@ export default function PurchaseOrdersPage() {
   const [showForm, setShowForm] = useState(false);
   const [supplierId, setSupplierId] = useState("");
   const [paymentTerm, setPaymentTerm] = useState<PaymentTerm>("credit");
+  const [origin, setOrigin] = useState<"local" | "overseas">("local");
   const [expectedDate, setExpectedDate] = useState("");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -133,6 +134,7 @@ export default function PurchaseOrdersPage() {
           po_number: poNumber,
           supplier_id: supplierId || null,
           payment_term: paymentTerm,
+          origin,
           expected_date: expectedDate || null,
           note: note.trim() || null,
           created_by: profile?.email || null,
@@ -284,6 +286,13 @@ export default function PurchaseOrdersPage() {
               value={supplierId} onChange={(e) => setSupplierId(e.target.value)} required>
               <option value="">{t("stockIn_selectPlaceholder")}</option>
               {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+
+            <label className="text-sm text-slate-600">Where from</label>
+            <select className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm mt-1 mb-3"
+              value={origin} onChange={(e) => setOrigin(e.target.value as "local" | "overseas")}>
+              <option value="local">Local (goes straight to the main warehouse)</option>
+              <option value="overseas">Overseas / China (arrives in Transit WH first)</option>
             </select>
 
             <label className="text-sm text-slate-600">{t("po_paymentTerm")}</label>

@@ -5,7 +5,7 @@ import { matchesSearch } from "@/lib/search";
 import { supabase, SellableItem, fetchSellableItems } from "@/lib/supabase";
 import { useStore } from "../store-context";
 import { useAuth } from "../auth-context";
-import { hasPermission } from "../permissions";
+import { hasPermission, seesCost } from "../permissions";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../language-context";
 import TodoStrip from "./todo-strip";
@@ -29,6 +29,7 @@ export default function WarehousePage() {
   const { warehouses, defaultWarehouseId, stores } = useStore();
   const [whId, setWhId] = useState("");
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const { t } = useLanguage();
   const router = useRouter();
 
@@ -160,9 +161,9 @@ export default function WarehousePage() {
     return [...list].sort((a, b) => {
       if (sortKey === "name") return a.display_name.localeCompare(b.display_name);
       if (sortKey === "qty") return b.stock_qty - a.stock_qty;
-      return b.stockValue - a.stockValue;
+      return cost ? b.stockValue - a.stockValue : b.stock_qty - a.stock_qty;
     });
-  }, [rows, search, statusFilter, sortKey]);
+  }, [rows, search, statusFilter, sortKey, cost]);
 
   const summary = useMemo(
     () => ({
@@ -212,7 +213,7 @@ export default function WarehousePage() {
           value={sortKey}
           onChange={(e) => setSortKey(e.target.value as SortKey)}
         >
-          <option value="value">{t("warehouse_sortValue")}</option>
+          {cost && <option value="value">{t("warehouse_sortValue")}</option>}
           <option value="qty">{t("warehouse_sortQty")}</option>
           <option value="name">{t("warehouse_sortName")}</option>
         </select>
@@ -234,10 +235,10 @@ export default function WarehousePage() {
           <div className="text-xs text-slate-500 uppercase">{t("warehouse_availableQty")}</div>
           <div className="text-xl font-bold mt-1">{summary.totalQty.toLocaleString()}</div>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-3">
+        {cost && (<div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("warehouse_stockValue")}</div>
           <div className="text-lg font-bold mt-1">{fmt(summary.totalValue)}</div>
-        </div>
+        </div>)}
         <div className="bg-white border border-slate-200 rounded-xl p-3">
           <div className="text-xs text-slate-500 uppercase">{t("warehouse_damaged")}</div>
           <div className="text-xl font-bold mt-1 text-red-600">{summary.damaged.toLocaleString()}</div>
@@ -259,8 +260,8 @@ export default function WarehousePage() {
               <th className="text-left px-3 py-2">{t("warehouse_colProduct")}</th>
               <th className="text-left px-3 py-2">{t("warehouse_colBarcode")}</th>
               <th className="text-left px-3 py-2">{t("warehouse_colAvailable")}</th>
-              <th className="text-left px-3 py-2">{t("warehouse_colAvgCost")}</th>
-              <th className="text-left px-3 py-2">{t("warehouse_stockValue")}</th>
+              {cost && <th className="text-left px-3 py-2">{t("warehouse_colAvgCost")}</th>}
+              {cost && <th className="text-left px-3 py-2">{t("warehouse_stockValue")}</th>}
               <th className="text-left px-3 py-2">{t("warehouse_damaged")}</th>
               <th className="text-left px-3 py-2">{t("transferIn_status_in_transit")}</th>
               <th className="text-left px-3 py-2">{t("warehouse_colExpiry")}</th>
@@ -275,8 +276,8 @@ export default function WarehousePage() {
                 <td className={`px-3 py-2 font-medium ${r.stock_qty <= 0 ? "text-red-600" : ""}`}>
                   {r.stock_qty.toLocaleString()}
                 </td>
-                <td className="px-3 py-2 text-slate-500">{fmt(r.avg_cost)}</td>
-                <td className="px-3 py-2 font-medium">{fmt(r.stockValue)}</td>
+                {cost && <td className="px-3 py-2 text-slate-500">{fmt(r.avg_cost)}</td>}
+                {cost && <td className="px-3 py-2 font-medium">{fmt(r.stockValue)}</td>}
                 <td className={`px-3 py-2 ${r.damagedQty > 0 ? "text-red-600 font-medium" : "text-slate-300"}`}>
                   {r.damagedQty || "-"}
                 </td>
