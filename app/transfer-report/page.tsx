@@ -23,7 +23,7 @@ import { useRouter } from "next/navigation";
 import { supabase, describeError } from "@/lib/supabase";
 import Link from "next/link";
 import { useAuth } from "../auth-context";
-import { hasPermission } from "../permissions";
+import { hasPermission, seesCost } from "../permissions";
 
 type Row = {
   id: string;
@@ -79,6 +79,7 @@ function expiryOf(b: unknown): string {
 
 export default function TransferReportPage() {
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const router = useRouter();
 
   const [from, setFrom] = useState(isoDaysAgo(30));
@@ -427,7 +428,7 @@ export default function TransferReportPage() {
           { k: "Sent", v: money(totals.sent) },
           { k: "Received", v: money(totals.got) },
           { k: "Short", v: money(totals.short), red: totals.short > 0 },
-          { k: "Cost of short", v: money(totals.value), red: totals.value > 0 },
+          ...(cost ? [{ k: "Cost of short", v: money(totals.value), red: totals.value > 0 }] : []),
           { k: "Still open", v: money(totals.open) },
         ].map((c) => (
           <div key={c.k} className="border rounded p-3">
@@ -452,7 +453,7 @@ export default function TransferReportPage() {
                   <th className="px-3 py-2 text-right">Sent</th>
                   <th className="px-3 py-2 text-right">Short</th>
                   <th className="px-3 py-2 text-right">%</th>
-                  <th className="px-3 py-2 text-right">Cost</th>
+                  {cost && <th className="px-3 py-2 text-right">Cost</th>}
                 </tr>
               </thead>
               <tbody>
@@ -464,7 +465,7 @@ export default function TransferReportPage() {
                     <td className="px-3 py-2 text-right">
                       {r.sent ? ((r.short / r.sent) * 100).toFixed(1) : "0.0"}%
                     </td>
-                    <td className="px-3 py-2 text-right">{money(r.value)}</td>
+                    {cost && <td className="px-3 py-2 text-right">{money(r.value)}</td>}
                   </tr>
                 ))}
               </tbody>

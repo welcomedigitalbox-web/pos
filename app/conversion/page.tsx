@@ -21,7 +21,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase, describeError } from "@/lib/supabase";
 import { useAuth } from "../auth-context";
-import { hasPermission } from "../permissions";
+import { hasPermission, seesCost } from "../permissions";
 
 type Product = {
   id: string;
@@ -75,6 +75,7 @@ const blank = (): Line => ({
 
 export default function ConversionPage() {
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const allowed = hasPermission(profile, "conversion");
 
   const [stores, setStores] = useState<{ id: string; name: string }[]>([]);
@@ -399,7 +400,9 @@ export default function ConversionPage() {
     if (error) { setErr(describeError(error)); return; }
 
     const res = (data as { cost?: number; lines_in?: number }) || {};
-    setMsg(`Done - ${money(Number(res.cost || 0))} MMK carried across ${res.lines_in || 0} line(s)`);
+    setMsg(cost
+      ? `Done - ${money(Number(res.cost || 0))} MMK carried across ${res.lines_in || 0} line(s)`
+      : `Done - ${res.lines_in || 0} line(s) converted`);
     setInLines([blank()]); setOutLines([blank()]); setNote("");
     loadOnHand(); loadHistory();
   }
@@ -489,7 +492,7 @@ export default function ConversionPage() {
           className="px-4 py-2 rounded-lg bg-slate-900 text-white text-sm disabled:opacity-50">
           {busy ? "Working..." : "Confirm (F5)"}
         </button>
-        {totals.out.pur > 0 && (
+        {cost && totals.out.pur > 0 && (
           <span className="text-xs text-slate-500">
             {money(totals.out.pur)} MMK leaves the shelf
             {totals.in.sale > 0 ? ` - the parts sell for ${money(totals.in.sale)} MMK` : ""}
@@ -527,7 +530,7 @@ export default function ConversionPage() {
                     month: "short", day: "numeric", timeZone: "Asia/Yangon",
                   })}
                 </span>
-                <span className="text-slate-500">{money(Number(h.cost))} MMK</span>
+                {cost && <span className="text-slate-500">{money(Number(h.cost))} MMK</span>}
                 {h.note && <span className="text-slate-400">{h.note}</span>}
                 {h.status === "cancelled" && (
                   <span className="text-red-600 text-xs font-medium">cancelled</span>
@@ -570,9 +573,9 @@ export default function ConversionPage() {
                           </td>
                           <td className="py-1 pr-3">{l.product_name}</td>
                           <td className="py-1 pr-3 text-right w-16">{Number(l.qty)}</td>
-                          <td className="py-1 text-right w-28 text-slate-500">
+                          {cost && <td className="py-1 text-right w-28 text-slate-500">
                             {money(Number(l.unit_cost))} each
-                          </td>
+                          </td>}
                         </tr>
                       ))}
                       {(docLines[h.id] || []).length === 0 && (
@@ -608,6 +611,8 @@ function Block({
   onDrop: (key: string) => void;
   totals: { qty: number; pur: number; sale: number };
 }) {
+  const { profile } = useAuth();
+  const cost = seesCost(profile);
   const cell = "border border-slate-200 px-2 py-1 text-sm";
   const input = "w-full outline-none text-sm";
 
@@ -733,7 +738,7 @@ function Block({
           </div>
           <div className="border border-slate-200 rounded-b divide-y divide-slate-100">
             <Row label="Qty" value={totals.qty.toLocaleString()} />
-            <Row label="Total PurAmount" value={money(totals.pur)} />
+            {cost && <Row label="Total PurAmount" value={money(totals.pur)} />}
             <Row label="Total SaleAmount" value={money(totals.sale)} />
           </div>
         </div>

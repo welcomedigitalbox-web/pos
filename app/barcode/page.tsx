@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { supabase, SellableItem, StockBatch, fetchSellableItems, netLineTotal } from "@/lib/supabase";
 import { useStore } from "../store-context";
 import { useAuth } from "../auth-context";
-import { hasPermission } from "../permissions";
+import { hasPermission, seesCost } from "../permissions";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "../language-context";
 
@@ -15,6 +15,7 @@ function fmt(n: number) {
 export default function BarcodePage() {
   const { storeId, stores } = useStore();
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const { t } = useLanguage();
   const router = useRouter();
 
@@ -187,22 +188,22 @@ export default function BarcodePage() {
                 <div className="text-xs text-slate-500">{t("barcode_soldQty")}</div>
                 <div className="font-bold">{soldQty}</div>
               </div>
-              <div>
+              {cost && (<div>
                 <div className="text-xs text-slate-500">{t("barcode_avgCost")}</div>
                 <div className="font-bold">{fmt(product.avg_cost)}</div>
-              </div>
-              <div>
+              </div>)}
+              {cost && (<div>
                 <div className="text-xs text-slate-500">{t("barcode_lastAvgCost")}</div>
                 <div className="font-bold">{fmt(product.last_purchase_cost)}</div>
-              </div>
+              </div>)}
               <div>
                 <div className="text-xs text-slate-500">{t("barcode_totalSale")}</div>
                 <div className="font-bold">{fmt(totalSale)}</div>
               </div>
-              <div>
+              {cost && (<div>
                 <div className="text-xs text-slate-500">{t("barcode_totalMargin")}</div>
                 <div className="font-bold text-green-700">{fmt(totalMargin)}</div>
-              </div>
+              </div>)}
             </div>
           </div>
 
@@ -216,7 +217,7 @@ export default function BarcodePage() {
                   <th className="text-left px-3 py-2">{t("admin_store")}</th>
                   <th className="text-left px-3 py-2">{t("barcode_balanceStock")}</th>
                   <th className="text-left px-3 py-2">{t("products_price")}</th>
-                  <th className="text-left px-3 py-2">{t("barcode_avgCost")}</th>
+                  {cost && <th className="text-left px-3 py-2">{t("barcode_avgCost")}</th>}
                   <th className="text-left px-3 py-2"></th>
                 </tr>
               </thead>
@@ -235,7 +236,7 @@ export default function BarcodePage() {
                         {row.stockQty}
                       </td>
                       <td className="px-3 py-2">{fmt(product.price)}</td>
-                      <td className="px-3 py-2 text-slate-500">{fmt(row.avgCost)}</td>
+                      {cost && <td className="px-3 py-2 text-slate-500">{fmt(row.avgCost)}</td>}
                       <td className="px-3 py-2 text-right">
                         {row.batches.length > 1 && (
                           <button
@@ -294,7 +295,7 @@ export default function BarcodePage() {
                 <tr>
                   <th className="text-left px-3 py-2">{t("barcode_batchExpiry")}</th>
                   <th className="text-left px-3 py-2">{t("barcode_batchQty")}</th>
-                  <th className="text-left px-3 py-2">{t("barcode_batchCost")}</th>
+                  {cost && <th className="text-left px-3 py-2">{t("barcode_batchCost")}</th>}
                   <th className="text-left px-3 py-2"></th>
                 </tr>
               </thead>
@@ -317,7 +318,7 @@ export default function BarcodePage() {
                         {b.expiry_date || "-"}
                       </td>
                       <td className="px-3 py-2">{b.remaining_qty}</td>
-                      <td className="px-3 py-2">{fmt(b.unit_cost)}</td>
+                      {cost && <td className="px-3 py-2">{fmt(b.unit_cost)}</td>}
                       <td className="px-3 py-2 text-xs">
                         {isExpired && <span className="text-red-600">⚠️ {t("barcode_expired")}</span>}
                         {isSoon && <span className="text-orange-600">⏰ {t("barcode_expiringSoon")}</span>}

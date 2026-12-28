@@ -28,6 +28,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase, fetchSellableItems, SellableItem, describeError } from "@/lib/supabase";
 import { useAuth } from "../auth-context";
+import { seesCost } from "../permissions";
 import { useStore } from "../store-context";
 
 type Line = {
@@ -78,6 +79,7 @@ const money = (n: number) =>
 
 export default function StockDamagePage() {
   const { profile } = useAuth();
+  const cost = seesCost(profile);
   const { storeId } = useStore();
 
   const [canFile, setCanFile] = useState(false);
@@ -561,7 +563,7 @@ export default function StockDamagePage() {
                 </div>
                 <div className="text-right text-sm">
                   <div>{p.qty} pcs · {p.lines} lines</div>
-                  <div className="text-xs text-gray-500">{money(p.value)} at cost</div>
+                  {cost && <div className="text-xs text-gray-500">{money(p.value)} at cost</div>}
                 </div>
               </div>
 
@@ -612,7 +614,7 @@ export default function StockDamagePage() {
                 </div>
                 <div className="text-right text-sm">
                   <div>{p.qty} pcs · {p.lines} lines</div>
-                  <div className="text-xs text-gray-500">{money(p.value)} at cost</div>
+                  {cost && <div className="text-xs text-gray-500">{money(p.value)} at cost</div>}
                 </div>
               </div>
 
@@ -660,7 +662,7 @@ export default function StockDamagePage() {
                     <th className="px-3 py-2">From</th>
                     <th className="px-3 py-2">At</th>
                     <th className="px-3 py-2 text-right">Qty</th>
-                    <th className="px-3 py-2 text-right">Cost</th>
+                    {cost && <th className="px-3 py-2 text-right">Cost</th>}
                     <th className="px-3 py-2">Since</th>
                   </tr>
                 </thead>
@@ -674,7 +676,7 @@ export default function StockDamagePage() {
                       <td className="px-3 py-2 text-gray-600">{h.from_store_id}</td>
                       <td className="px-3 py-2 text-gray-600">{h.warehouse_id || "—"}</td>
                       <td className="px-3 py-2 text-right">{h.qty}</td>
-                      <td className="px-3 py-2 text-right">{money(h.value)}</td>
+                      {cost && <td className="px-3 py-2 text-right">{money(h.value)}</td>}
                       <td className="px-3 py-2 text-xs text-gray-500">
                         {h.oldest ? new Date(h.oldest).toLocaleDateString() : "—"}
                       </td>
@@ -687,9 +689,9 @@ export default function StockDamagePage() {
                     <td className="px-3 py-2 text-right font-medium">
                       {holding.reduce((s, h) => s + Number(h.qty), 0)}
                     </td>
-                    <td className="px-3 py-2 text-right font-medium">
+                    {cost && <td className="px-3 py-2 text-right font-medium">
                       {money(holding.reduce((s, h) => s + Number(h.value), 0))}
-                    </td>
+                    </td>}
                     <td />
                   </tr>
                 </tfoot>

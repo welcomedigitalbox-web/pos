@@ -7,6 +7,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { useAuth } from "../../auth-context";
+import { seesCost } from "../../permissions";
 
 type Conv = {
   id: string;
@@ -41,6 +43,8 @@ const when = (s: string | null) =>
     : "-";
 
 export default function ConversionPrintPage() {
+  const { profile } = useAuth();
+  const cost = seesCost(profile);
   const params = useParams<{ id: string }>();
   const id = params?.id;
   const [doc, setDoc] = useState<Conv | null>(null);
@@ -105,10 +109,10 @@ export default function ConversionPrintPage() {
       <Table title="Taken apart" rows={out} />
       <Table title="Came back" rows={into} />
 
-      <p className="mt-4 text-slate-600">
+      {cost && <p className="mt-4 text-slate-600">
         Cost moved across: <span className="font-medium">{money(Number(doc.cost))} MMK</span>
         {" "}({money(total(out))} out, {money(total(into))} in)
-      </p>
+      </p>}
 
       <div className="mt-10 grid grid-cols-2 gap-10 text-xs text-slate-500">
         <div className="border-t border-slate-300 pt-1">Done by</div>
@@ -128,6 +132,8 @@ function Info({ label, value }: { label: string; value: string }) {
 }
 
 function Table({ title, rows }: { title: string; rows: Line[] }) {
+  const { profile } = useAuth();
+  const cost = seesCost(profile);
   return (
     <section className="mb-4">
       <h2 className="font-medium mb-1">{title}</h2>
@@ -136,8 +142,8 @@ function Table({ title, rows }: { title: string; rows: Line[] }) {
           <tr className="text-left text-[11px] text-slate-500">
             <th className="border border-slate-200 px-2 py-1">Product</th>
             <th className="border border-slate-200 px-2 py-1 w-20 text-right">Qty</th>
-            <th className="border border-slate-200 px-2 py-1 w-28 text-right">Unit cost</th>
-            <th className="border border-slate-200 px-2 py-1 w-28 text-right">Amount</th>
+            {cost && <th className="border border-slate-200 px-2 py-1 w-28 text-right">Unit cost</th>}
+            {cost && <th className="border border-slate-200 px-2 py-1 w-28 text-right">Amount</th>}
           </tr>
         </thead>
         <tbody>
@@ -145,17 +151,17 @@ function Table({ title, rows }: { title: string; rows: Line[] }) {
             <tr key={i}>
               <td className="border border-slate-200 px-2 py-1">{r.product_name}</td>
               <td className="border border-slate-200 px-2 py-1 text-right">{Number(r.qty)}</td>
-              <td className="border border-slate-200 px-2 py-1 text-right">
+              {cost && <td className="border border-slate-200 px-2 py-1 text-right">
                 {money(Number(r.unit_cost))}
-              </td>
-              <td className="border border-slate-200 px-2 py-1 text-right">
+              </td>}
+              {cost && <td className="border border-slate-200 px-2 py-1 text-right">
                 {money(Number(r.qty) * Number(r.unit_cost))}
-              </td>
+              </td>}
             </tr>
           ))}
           {rows.length === 0 && (
             <tr>
-              <td colSpan={4} className="px-2 py-1 text-slate-400">nothing</td>
+              <td colSpan={cost ? 4 : 2} className="px-2 py-1 text-slate-400">nothing</td>
             </tr>
           )}
         </tbody>
