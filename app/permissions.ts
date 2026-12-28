@@ -117,6 +117,7 @@ export const PAGE_OPTIONS: { key: PageKey; href: string; labelKey: string; group
   { key: "stock-on-hand", href: "/stock-on-hand", labelKey: "nav_stockOnHand", group: "inventory" },
   { key: "ledger", href: "/stock-ledger", labelKey: "nav_ledger", group: "inventory" },
   { key: "ledger", href: "/stock-movement", labelKey: "nav_movement", group: "inventory" },
+  { key: "ledger", href: "/stock-trace", labelKey: "nav_trace", group: "inventory" },
   { key: "stock-request", href: "/stock-request", labelKey: "nav_stockRequest", group: "inventory" },
   { key: "incoming-transfers", href: "/incoming-transfers", labelKey: "nav_incomingTransfers", group: "inventory" },
   { key: "damage", href: "/damage", labelKey: "nav_damage", group: "inventory" },
