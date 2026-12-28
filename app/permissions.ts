@@ -16,6 +16,7 @@ export type PageKey =
   | "stock-request"
   | "damage"
   | "stock-adjust"
+  | "report-center"
   | "bi-reports"
   | "discount-approvals"
   | "incoming-transfers"
@@ -153,6 +154,7 @@ export const PAGE_OPTIONS: { key: PageKey; href: string; labelKey: string; group
   // granting them a page by hand.
   { key: "approvals", href: "/approvals", labelKey: "nav_approvals", group: "reports" },
   { key: "gp-report", href: "/gp-report", labelKey: "nav_gpReport", group: "reports" },
+  { key: "report-center", href: "/report-center", labelKey: "nav_reportCenter", group: "reports" },
   { key: "bi-reports", href: "/bi-reports", labelKey: "nav_biReports", group: "reports" },
   { key: "dashboard", href: "/dashboard", labelKey: "nav_dashboard", group: "reports" },
   { key: "sales-report", href: "/sales-report", labelKey: "nav_salesReport", group: "reports" },

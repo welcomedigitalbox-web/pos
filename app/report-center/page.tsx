@@ -1,0 +1,326 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import * as XLSX from "xlsx";
+import { supabase } from "@/lib/supabase";
+import { useStore } from "../store-context";
+import { useAuth } from "../auth-context";
+import { hasPermission, seesCost } from "../permissions";
+
+// ---------- data shapes ----------
+type Line = {
+  sale_id: string; sale_ref: string; sale_date: string; store_id: string;
+  cashier: string | null; salesman: string | null; customer: string | null;
+  payment_method: string | null; channel: string | null;
+  sku: string | null; item: string; category: string | null;
+  qty: number; unit_price: number; amount: number; cost: number | null; is_foc: boolean;
+};
+type Ret = {
+  return_no: string; return_date: string; store_id: string; customer: string | null;
+  sku: string | null; item: string; category: string | null;
+  qty: number; amount: number; cost: number | null; good: boolean;
+};
+
+// One printed row. Detail reports have one per sale line; the others sum many.
+type Agg = {
+  a: Line; n: number; qty: number; amount: number; cost: number;
+  retQty: number; retAmt: number; retCost: number;
+};
+type Col = { label: string; right?: boolean; total?: boolean; get: (g: Agg, i: number) => string | number };
+type Def = {
+  id: string; group: string; title: string;
+  cost?: boolean; returns?: boolean; top?: boolean;
+  where?: (l: Line) => boolean;
+  key?: (l: Line) => string;            // sum lines sharing this key; none = one row per line
+  heading?: (l: Line) => string;        // group heading
+  sort?: (x: Agg, y: Agg) => number;
+  cols: Col[];
+};
+
+const n0 = (v: number) => Math.round(v).toLocaleString();
+const q2 = (v: number) => Number(v.toFixed(2)).toLocaleString();
+const pct = (v: number) => (Number.isFinite(v) ? v.toFixed(1) + "%" : "");
+const code = (g: Agg) => g.a.sku || "";
+const cat = (l: Line) => l.category || "No category";
+
+const C = {
+  code: { label: "Code", get: code } as Col,
+  desc: { label: "Description", get: (g: Agg) => g.a.item } as Col,
+  qty: { label: "Qty", right: true, total: true, get: (g: Agg) => q2(g.qty) } as Col,
+  price: { label: "Price", right: true, get: (g: Agg) => n0(g.qty ? g.amount / g.qty : 0) } as Col,
+  amount: { label: "Amount", right: true, total: true, get: (g: Agg) => n0(g.amount) } as Col,
+};
+const sale = (g: Agg) => g.amount - g.retAmt;
+const costOf = (g: Agg) => g.cost - g.retCost;
+const gpCols = (first: Col[]): Col[] => [
+  ...first,
+  { label: "Qty", right: true, total: true, get: (g) => q2(g.qty - g.retQty) },
+  { label: "Sale amount", right: true, total: true, get: (g) => n0(sale(g)) },
+  { label: "Cost amount", right: true, total: true, get: (g) => n0(costOf(g)) },
+  { label: "Profit", right: true, total: true, get: (g) => n0(sale(g) - costOf(g)) },
+  { label: "Margin", right: true, total: true, get: (g) => pct(sale(g) ? ((sale(g) - costOf(g)) * 100) / sale(g) : NaN) },
+];
+
+const DEFS: Def[] = [
+  { id: "sales-code", group: "Sales", title: "Sales (By Code)", key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "sales-detail", group: "Sales", title: "Sales (By Detail)", heading: cat,
+    cols: [{ label: "Date", get: (g) => g.a.sale_date }, C.code, C.desc, C.qty, C.price, C.amount,
+      { label: "Type", get: (g) => (g.a.is_foc ? "FOC" : "") }] },
+  { id: "sales-invoice", group: "Sales", title: "Sales (By Each Invoice)",
+    heading: (l) => `${l.sale_ref}  |  ${l.sale_date}  |  ${l.customer || ""}  |  ${l.payment_method || ""}  |  ${l.salesman || ""}`,
+    cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "sales-customer", group: "Sales", title: "Sales (By Customer)", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
+    heading: (l) => l.customer || "Walk-in customer", cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "sales-salesman", group: "Sales", title: "Sales (By Salesman)", key: (l) => (l.salesman || "") + "|" + (l.sku || l.item),
+    heading: (l) => l.salesman || "No salesman", cols: [C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "sales-foc", group: "Sales", title: "Sale By FOC", where: (l) => l.is_foc, key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, C.qty, C.amount] },
+  { id: "sales-net", group: "Sales", title: "Net Sales By Code", returns: true, key: (l) => l.sku || l.item,
+    cols: [C.code, C.desc,
+      { label: "Sales qty", right: true, total: true, get: (g) => q2(g.qty) },
+      { label: "Return qty", right: true, total: true, get: (g) => q2(g.retQty) },
+      { label: "Net qty", right: true, total: true, get: (g) => q2(g.qty - g.retQty) },
+      { label: "Net amount", right: true, total: true, get: (g) => n0(sale(g)) }] },
+  { id: "sales-summary", group: "Sales", title: "Sale Summary (By Category)", key: cat,
+    sort: (x, y) => y.amount - x.amount,
+    cols: [{ label: "Group", get: (g) => cat(g.a) }, C.qty, C.amount,
+      { label: "% of total", right: true, get: (g) => g.qty ? "" : "" }] },
+  { id: "sales-daily", group: "Sales", title: "Sale Amount By Date and Location", key: (l) => l.sale_date + "|" + l.store_id,
+    sort: (x, y) => (x.a.sale_date + x.a.store_id).localeCompare(y.a.sale_date + y.a.store_id),
+    cols: [{ label: "Date", get: (g) => g.a.sale_date }, { label: "Location", get: (g) => g.a.store_id },
+      { label: "Invoices", right: true, total: true, get: (g) => g.n }, C.qty, C.amount] },
+  { id: "top-code", group: "Sales", title: "Top Sales By Code", top: true, key: (l) => l.sku || l.item,
+    sort: (x, y) => y.amount - x.amount,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, C.code, C.desc, C.qty, C.price, C.amount] },
+  { id: "top-category", group: "Sales", title: "Top Sales By Category", top: true, key: cat,
+    sort: (x, y) => y.amount - x.amount,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, { label: "Category", get: (g) => cat(g.a) }, C.qty, C.amount] },
+  { id: "top-customer", group: "Sales", title: "Top Sales By Customer", top: true, key: (l) => l.customer || "",
+    sort: (x, y) => y.amount - x.amount,
+    cols: [{ label: "No", get: (_g, i) => i + 1 }, { label: "Customer", get: (g) => g.a.customer || "" }, C.amount] },
+  { id: "gp-class", group: "Gross Profit", title: "Gross Profit (Class)", cost: true, returns: true, key: cat,
+    cols: gpCols([{ label: "Class", get: (g) => cat(g.a) }]) },
+  { id: "gp-code", group: "Gross Profit", title: "Gross Profit (By Code)", cost: true, returns: true, key: (l) => l.sku || l.item, heading: cat,
+    cols: gpCols([C.code, C.desc]) },
+  { id: "gp-top", group: "Gross Profit", title: "Top Gross Profit", cost: true, returns: true, top: true, key: (l) => l.sku || l.item,
+    sort: (x, y) => sale(y) - costOf(y) - (sale(x) - costOf(x)),
+    cols: gpCols([C.code, C.desc]) },
+  { id: "gp-customer", group: "Gross Profit", title: "Gross Profit (By Customer)", cost: true, returns: true, key: (l) => l.customer || "",
+    cols: gpCols([{ label: "Customer", get: (g) => g.a.customer || "" }]) },
+];
+
+const iso = (d: Date) => d.toISOString().slice(0, 10);
+const empty = (a: Line): Agg => ({ a, n: 0, qty: 0, amount: 0, cost: 0, retQty: 0, retAmt: 0, retCost: 0 });
+
+async function pull<T>(fn: string, args: Record<string, unknown>): Promise<T[]> {
+  const out: T[] = [];
+  for (let page = 0; page < 60; page++) {
+    const { data, error } = await supabase.rpc(fn, args).range(page * 1000, page * 1000 + 999);
+    if (error) throw new Error(error.message);
+    const rows = (data as T[]) || [];
+    out.push(...rows);
+    if (rows.length < 1000) break;
+  }
+  return out;
+}
+
+export default function ReportCenterPage() {
+  const { stores } = useStore();
+  const { profile } = useAuth();
+  const router = useRouter();
+  const canCost = seesCost(profile);
+  const defs = DEFS.filter((d) => !d.cost || canCost);
+
+  const [id, setId] = useState(DEFS[0].id);
+  const [store, setStore] = useState("");
+  const [from, setFrom] = useState(iso(new Date()));
+  const [to, setTo] = useState(iso(new Date()));
+  const [topN, setTopN] = useState(20);
+  const [lines, setLines] = useState<Line[]>([]);
+  const [rets, setRets] = useState<Ret[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [shown, setShown] = useState<{ from: string; to: string; store: string } | null>(null);
+
+  useEffect(() => {
+    if (profile && !hasPermission(profile, "report-center")) router.replace("/");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile]);
+
+  const def = defs.find((d) => d.id === id) || defs[0];
+
+  async function run() {
+    setBusy(true); setErr("");
+    try {
+      const args = { p_from: from, p_to: to, p_stores: store ? [store] : null };
+      const l = await pull<Line>("rpt_sales_lines", args);
+      const r = def.returns ? await pull<Ret>("rpt_return_lines", args) : [];
+      setLines(l.map((x) => ({ ...x, qty: Number(x.qty), unit_price: Number(x.unit_price), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
+      setRets(r.map((x) => ({ ...x, qty: Number(x.qty), amount: Number(x.amount), cost: x.cost === null ? null : Number(x.cost) })));
+      setShown({ from, to, store });
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    setBusy(false);
+  }
+
+  // Build the printed rows for the chosen report.
+  const view = useMemo(() => {
+    const src = def.where ? lines.filter(def.where) : lines;
+    const map = new Map<string, Agg>();
+    src.forEach((l, i) => {
+      const k = def.key ? def.key(l) : String(i);
+      let g = map.get(k);
+      if (!g) { g = empty(l); map.set(k, g); }
+      g.n += 1; g.qty += l.qty; g.amount += l.amount; g.cost += l.cost || 0;
+    });
+    if (def.returns) {
+      rets.forEach((r) => {
+        const asLine = { sku: r.sku, item: r.item, category: r.category, customer: r.customer } as Line;
+        const k = def.key ? def.key(asLine) : "";
+        const g = map.get(k);
+        if (g) { g.retQty += r.qty; g.retAmt += r.amount; g.retCost += r.cost || 0; }
+        else if (def.key) {
+          const e = empty(asLine); e.retQty = r.qty; e.retAmt = r.amount; e.retCost = r.cost || 0; map.set(k, e);
+        }
+      });
+    }
+    let rows = Array.from(map.values());
+    if (def.sort) rows.sort(def.sort);
+    else if (def.key) rows.sort((x, y) => (x.a.sku || x.a.item || "").localeCompare(y.a.sku || y.a.item || ""));
+    if (def.top) rows = rows.slice(0, Math.max(1, topN));
+
+    const groups = new Map<string, Agg[]>();
+    rows.forEach((g) => {
+      const h = def.heading ? def.heading(g.a) : "";
+      groups.set(h, [...(groups.get(h) || []), g]);
+    });
+    const sum = (list: Agg[]): Agg => list.reduce((t, g) => {
+      t.n += g.n; t.qty += g.qty; t.amount += g.amount; t.cost += g.cost;
+      t.retQty += g.retQty; t.retAmt += g.retAmt; t.retCost += g.retCost; return t;
+    }, empty(list[0]?.a || ({ item: "" } as Line)));
+    const ordered = Array.from(groups.entries()).sort((x, y) => x[0].localeCompare(y[0]));
+    return { groups: ordered.map(([h, list]) => ({ h, list, total: sum(list) })), grand: sum(rows), count: rows.length };
+  }, [lines, rets, def, topN]);
+
+  // "% of total" needs the grand total, so it is filled in here.
+  const cols = def.cols.map((c) =>
+    c.label === "% of total" ? { ...c, get: (g: Agg) => pct(view.grand.amount ? (g.amount * 100) / view.grand.amount : NaN) } : c);
+
+  const storeName = (sid: string) => stores.find((s) => s.id === sid)?.name || sid || "All stores";
+
+  function exportXlsx() {
+    const aoa: (string | number)[][] = [
+      ["Edu Baby House"], [def.title],
+      [`From ${shown?.from}  To ${shown?.to}  |  ${storeName(shown?.store || "")}`], [],
+      cols.map((c) => c.label),
+    ];
+    view.groups.forEach((gr) => {
+      if (gr.h) aoa.push([gr.h]);
+      gr.list.forEach((g, i) => aoa.push(cols.map((c) => c.get(g, i))));
+      if (def.key || gr.h) aoa.push(cols.map((c, i) => (i === 0 ? "Total" : c.total ? c.get(gr.total, 0) : "")));
+    });
+    aoa.push(cols.map((c, i) => (i === 0 ? "Grand total" : c.total ? c.get(view.grand, 0) : "")));
+    const ws = XLSX.utils.aoa_to_sheet(aoa);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, def.title.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+    XLSX.writeFile(wb, `${def.title.replace(/[^\w ()-]/g, "")} ${shown?.from} to ${shown?.to}.xlsx`);
+  }
+
+  const groupsOfDefs = Array.from(new Set(defs.map((d) => d.group)));
+
+  return (
+    <div className="mx-auto max-w-6xl p-4">
+      <h1 className="text-xl font-semibold print:hidden">Report Center</h1>
+      <p className="mb-3 text-sm text-gray-500 print:hidden">Pick a report, a store and the dates, then Run. Excel and Print give the same figures.</p>
+
+      <div className="mb-3 flex flex-wrap items-end gap-2 print:hidden">
+        <label className="text-sm">Report
+          <select className="ml-1 rounded border p-1" value={def.id} onChange={(e) => setId(e.target.value)}>
+            {groupsOfDefs.map((g) => (
+              <optgroup key={g} label={g}>
+                {defs.filter((d) => d.group === g).map((d) => <option key={d.id} value={d.id}>{d.title}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <label className="text-sm">Store
+          <select className="ml-1 rounded border p-1" value={store} onChange={(e) => setStore(e.target.value)}>
+            <option value="">All stores</option>
+            {stores.filter((s) => s.is_active !== false).map((s) => <option key={s.id} value={s.id}>{s.name || s.id}</option>)}
+          </select>
+        </label>
+        <label className="text-sm">From <input type="date" className="ml-1 rounded border p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+        <label className="text-sm">To <input type="date" className="ml-1 rounded border p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+        {def.top && (
+          <label className="text-sm">Top <input type="number" min={1} className="ml-1 w-16 rounded border p-1" value={topN} onChange={(e) => setTopN(Number(e.target.value) || 20)} /></label>
+        )}
+        <button disabled={busy} onClick={run} className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50">{busy ? "Loading..." : "Run"}</button>
+        {shown && view.count > 0 && (
+          <>
+            <button onClick={exportXlsx} className="rounded border px-3 py-1.5 text-sm">Excel</button>
+            <button onClick={() => window.print()} className="rounded border px-3 py-1.5 text-sm">Print</button>
+          </>
+        )}
+      </div>
+
+      {err && <p className="mb-2 text-sm text-red-600">{err}</p>}
+      {!shown && !busy && <p className="text-sm text-gray-500">Nothing run yet.</p>}
+      {shown && view.count === 0 && !busy && <p className="text-sm text-gray-500">No data for this report in that period.</p>}
+
+      {shown && view.count > 0 && (
+        <div>
+          <div className="mb-2">
+            <div className="text-lg font-semibold">{def.title}</div>
+            <div className="text-sm text-gray-500">From {shown.from} to {shown.to} | {storeName(shown.store)} | {view.count} row(s)</div>
+          </div>
+          <div className="overflow-x-auto rounded border bg-white">
+            <table className="w-full text-sm">
+              <thead className="bg-gray-50 text-left">
+                <tr>{cols.map((c) => <th key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>{c.label}</th>)}</tr>
+              </thead>
+              <tbody>
+                {view.groups.map((gr) => (
+                  <GroupRows key={gr.h} gr={gr} cols={cols} showTotal={!!(def.key || gr.h)} />
+                ))}
+                <tr className="border-t-2 bg-gray-50 font-semibold">
+                  {cols.map((c, i) => (
+                    <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>
+                      {i === 0 ? "Grand total" : c.total ? c.get(view.grand, 0) : ""}
+                    </td>
+                  ))}
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function GroupRows({ gr, cols, showTotal }: {
+  gr: { h: string; list: Agg[]; total: Agg }; cols: Col[]; showTotal: boolean;
+}) {
+  return (
+    <>
+      {gr.h && (
+        <tr className="bg-orange-50"><td colSpan={cols.length} className="p-2 font-medium">{gr.h}</td></tr>
+      )}
+      {gr.list.map((g, i) => (
+        <tr key={i} className="border-t">
+          {cols.map((c) => <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>{c.get(g, i)}</td>)}
+        </tr>
+      ))}
+      {showTotal && gr.h && (
+        <tr className="border-t font-medium">
+          {cols.map((c, i) => (
+            <td key={c.label} className={"p-2 " + (c.right ? "text-right" : "")}>
+              {i === 0 ? "Total" : c.total ? c.get(gr.total, 0) : ""}
+            </td>
+          ))}
+        </tr>
+      )}
+    </>
+  );
+}
