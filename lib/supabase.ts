@@ -18,6 +18,7 @@ export type Product = {
   allow_discount?: boolean | null;
   allow_promotion?: boolean | null;
   min_price?: number | null;
+  wholesale_price?: number | null;
   id: string;
   name: string;
   sku: string | null;
@@ -262,6 +263,24 @@ export async function fetchSellableItems(storeId: string, includeInactive = fals
   });
   if (error) return [];
   return (data as SellableItem[]) || [];
+}
+
+// A wholesale account sells at the wholesale price where a product has one.
+// The database applies the same rule at checkout; this only makes the screen
+// show what the till will charge. Items with variants keep their own price.
+export async function applyWholesalePrices(
+  items: SellableItem[]
+): Promise<{ items: SellableItem[]; ids: Set<string> }> {
+  const rows = await fetchAllProducts<{ id: string; wholesale_price: number | null }>("id,wholesale_price");
+  const m = new Map<string, number>();
+  for (const r of rows) if (Number(r.wholesale_price) > 0) m.set(r.id, Number(r.wholesale_price));
+  const ids = new Set<string>();
+  const out = items.map((i) => {
+    if (i.variant_id || !m.has(i.product_id)) return i;
+    ids.add(i.product_id);
+    return { ...i, price: m.get(i.product_id)! };
+  });
+  return { items: out, ids };
 }
 
 export async function fetchSellableItem(

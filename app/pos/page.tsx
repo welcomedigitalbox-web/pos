@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useRef } from "react";
 import { matchesSearch } from "@/lib/search";
-import { supabase, Customer, PaymentMethodRow, StoreSettings, LoyaltyTier, SalesRep, ProductCategory, SellableItem, fetchSellableItems, upsertStoreInventory, yangonToday } from "@/lib/supabase";
+import { supabase, Customer, PaymentMethodRow, StoreSettings, LoyaltyTier, SalesRep, ProductCategory, SellableItem, fetchSellableItems, applyWholesalePrices, upsertStoreInventory, yangonToday } from "@/lib/supabase";
 import { useStore } from "../store-context";
 import { useLanguage } from "../language-context";
 import { useAuth } from "../auth-context";
@@ -113,6 +113,8 @@ export default function POSPage() {
   const [minPrice, setMinPrice] = useState<Record<string, number>>({});
   const [noPromo, setNoPromo] = useState<Record<string, boolean>>({});
   const [uoms, setUoms] = useState<Record<string, Uom[]>>({});
+  // Products that carry a wholesale price for this (wholesale) account.
+  const wholesaleIds = useRef<Set<string>>(new Set());
   const idempotencyKeyRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState("");
@@ -205,7 +207,7 @@ export default function POSPage() {
     loadStoreSettings();
     resetOrder();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeId]);
+  }, [storeId, profile?.role]);
 
   async function loadPaymentMethods() {
     const { data } = await supabase
@@ -228,7 +230,12 @@ export default function POSPage() {
     // one cheap call that does nothing on the days nothing is due.
     await supabase.rpc("apply_due_price_changes_if_any");
 
-    const data = await fetchSellableItems(storeId);
+    let data = await fetchSellableItems(storeId);
+    if (profile?.role === "wholesale") {
+      const w = await applyWholesalePrices(data);
+      data = w.items;
+      wholesaleIds.current = w.ids;
+    }
 
     // A package holds no stock of its own, so it never comes back from the
     // sellable list. How many can be sold is however many the parts on the
@@ -786,7 +793,7 @@ export default function POSPage() {
       const f = Number(u.factor) || 1;
       return {
         ...c, base_price: base, uom_code: u.code, uom_name: u.name, factor: f,
-        price: u.price != null ? Number(u.price) : base * f,
+        price: u.price != null && !wholesaleIds.current.has(c.product_id) ? Number(u.price) : base * f,
       };
     }));
   }

@@ -37,6 +37,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
   const [price, setPrice] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [minPrice, setMinPrice] = useState("");
+  const [wholesalePrice, setWholesalePrice] = useState("");
   const [isConsignment, setIsConsignment] = useState(false);
   const [requiresExpiry, setRequiresExpiry] = useState(false);
   const [allowDiscount, setAllowDiscount] = useState(true);
@@ -124,6 +125,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
       setPrice(String(prod.price ?? ""));
       setCategoryId(prod.category_id || "");
       setMinPrice(prod.min_price == null ? "" : String(prod.min_price));
+      setWholesalePrice(prod.wholesale_price == null ? "" : String(prod.wholesale_price));
       setIsConsignment(!!prod.is_consignment);
       setRequiresExpiry(!!prod.requires_expiry);
       setAllowDiscount(prod.allow_discount !== false);
@@ -215,6 +217,9 @@ export default function ProductForm({ productId }: { productId?: string }) {
     const cost = avgCost === "" ? 0 : Number(avgCost);
     if (stockOnThisRow && (isNaN(qty) || qty < 0)) return showToast(t("products_stockInvalid"));
     if (stockOnThisRow && (isNaN(cost) || cost < 0)) return showToast(t("products_avgCostInvalid"));
+    if (wholesalePrice !== "" && (isNaN(Number(wholesalePrice)) || Number(wholesalePrice) < 0)) {
+      return showToast("❌ Wholesale price is not valid");
+    }
     if (minPrice !== "" && Number(minPrice) > priceNum) {
       return showToast("❌ Minimum price is above the selling price");
     }
@@ -249,6 +254,7 @@ export default function ProductForm({ productId }: { productId?: string }) {
       allow_discount: allowDiscount,
       allow_promotion: allowPromotion,
       min_price: minPrice === "" ? null : Number(minPrice),
+      wholesale_price: wholesalePrice === "" ? null : Number(wholesalePrice),
     };
 
     setSaving(true);
@@ -412,6 +418,12 @@ export default function ProductForm({ productId }: { productId?: string }) {
             <label className={label}>Minimum price (blank = none)</label>
             <input type="number" className={field} value={minPrice}
               onChange={(e) => setMinPrice(e.target.value)} placeholder="—" />
+          </div>
+
+          <div>
+            <label className={label}>Wholesale price (blank = same as retail)</label>
+            <input type="number" className={field} value={wholesalePrice}
+              onChange={(e) => setWholesalePrice(e.target.value)} placeholder="—" />
           </div>
         </div>
       </div>

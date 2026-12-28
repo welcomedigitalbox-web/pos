@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase, SellableItem, Customer, PaymentMethodRow, LoyaltyTier, fetchSellableItems, upsertStoreInventory } from "@/lib/supabase";
+import { supabase, SellableItem, Customer, PaymentMethodRow, LoyaltyTier, fetchSellableItems, applyWholesalePrices, upsertStoreInventory } from "@/lib/supabase";
 import { useStore } from "../store-context";
 import { useAuth } from "../auth-context";
 import { useLanguage } from "../language-context";
@@ -94,7 +94,8 @@ export default function SaleOrderPage() {
   }, [storeId, profile]);
 
   async function loadStoreProducts() {
-    const data = await fetchSellableItems(fulfillStoreId);
+    let data = await fetchSellableItems(fulfillStoreId);
+    if (profile?.role === "wholesale") data = (await applyWholesalePrices(data)).items;
     setStoreProducts(data);
   }
 
