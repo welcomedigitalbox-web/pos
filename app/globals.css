@@ -20,7 +20,7 @@
 }
 
 :root {
-  --background: #fffaf5;
+  --background: #ffffff;
   --foreground: #171717;
 }
 
@@ -109,13 +109,21 @@ body {
    ============================================ */
 @media screen {
   body {
-    background: #fffaf5;
+    background: #ffffff;
   }
   .bg-white:not(input):not(select):not(textarea):not(button) {
     background-color: #ffffff !important;
   }
+  /* Side menu in the soft brand orange, the work area in white. */
+  aside.bg-white:not(input):not(select):not(textarea):not(button) {
+    background-color: #fff3e8 !important;
+    border-color: #ffdcbc !important;
+  }
   aside.bg-white {
     box-shadow: 0 0 30px rgba(255, 115, 2, 0.12);
+  }
+  aside a:hover, aside button:hover {
+    background-color: rgba(255, 115, 2, 0.10) !important;
   }
   .rounded-2xl.bg-white,
   .rounded-xl.bg-white {
