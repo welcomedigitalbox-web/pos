@@ -115,15 +115,17 @@ const iso = (d: Date) => d.toISOString().slice(0, 10);
 const empty = (a: Line): Agg => ({ a, n: 0, qty: 0, amount: 0, cost: 0, retQty: 0, retAmt: 0, retCost: 0 });
 
 async function pull<T>(fn: string, args: Record<string, unknown>): Promise<T[]> {
+  // The server may send fewer rows than asked for, so move on by what
+  // actually arrived and stop only when a page comes back empty.
   const out: T[] = [];
-  for (let page = 0; page < 60; page++) {
-    const { data, error } = await supabase.rpc(fn, args).range(page * 1000, page * 1000 + 999);
+  for (let page = 0; page < 300; page++) {
+    const { data, error } = await supabase.rpc(fn, args).range(out.length, out.length + 999);
     if (error) throw new Error(error.message);
     const rows = (data as T[]) || [];
+    if (rows.length === 0) return out;
     out.push(...rows);
-    if (rows.length < 1000) break;
   }
-  return out;
+  throw new Error("Too many rows for one report. Pick a shorter period or one store.");
 }
 
 export default function ReportCenterPage() {
@@ -137,7 +139,7 @@ export default function ReportCenterPage() {
   const [store, setStore] = useState("");
   const [from, setFrom] = useState(iso(new Date()));
   const [to, setTo] = useState(iso(new Date()));
-  const [topN, setTopN] = useState(20);
+  const [topN, setTopN] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [rets, setRets] = useState<Ret[]>([]);
   const [busy, setBusy] = useState(false);
@@ -189,7 +191,7 @@ export default function ReportCenterPage() {
     let rows = Array.from(map.values());
     if (def.sort) rows.sort(def.sort);
     else if (def.key) rows.sort((x, y) => (x.a.sku || x.a.item || "").localeCompare(y.a.sku || y.a.item || ""));
-    if (def.top) rows = rows.slice(0, Math.max(1, topN));
+    if (def.top && Number(topN) > 0) rows = rows.slice(0, Number(topN));
 
     const groups = new Map<string, Agg[]>();
     rows.forEach((g) => {
@@ -256,7 +258,7 @@ export default function ReportCenterPage() {
         <label className="text-sm">From <input type="date" className="ml-1 rounded border p-1" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
         <label className="text-sm">To <input type="date" className="ml-1 rounded border p-1" value={to} onChange={(e) => setTo(e.target.value)} /></label>
         {def.top && (
-          <label className="text-sm">Top <input type="number" min={1} className="ml-1 w-16 rounded border p-1" value={topN} onChange={(e) => setTopN(Number(e.target.value) || 20)} /></label>
+          <label className="text-sm">Top <input type="number" min={1} placeholder="All" className="ml-1 w-20 rounded border p-1" value={topN} onChange={(e) => setTopN(e.target.value)} /></label>
         )}
         <button disabled={busy} onClick={run} className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white disabled:opacity-50">{busy ? "Loading..." : "Run"}</button>
         {shown && view.count > 0 && (
