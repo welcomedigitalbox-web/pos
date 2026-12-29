@@ -57,7 +57,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -298,6 +298,10 @@ const DEFS: Def[] = [
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
 ];
 
+// Online orders reuse the sale-line reports: same columns, a different source.
+DEFS.push(...DEFS.filter((d) => d.group === "Sales" && !d.src && !d.returns && !d.cost)
+  .map((d): Def => ({ ...d, id: "on-" + d.id, group: "Online Sales", title: "Online " + d.title, src: "online" })));
+
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const empty = (a: Line): Agg => ({ a, n: 0, qty: 0, amount: 0, cost: 0, retQty: 0, retAmt: 0, retCost: 0 });
 
@@ -357,7 +361,8 @@ export default function ReportCenterPage() {
       const rec = def.src === "receivable" || def.src === "onlinear"
         ? await pull<Rec>(def.src === "onlinear" ? "rpt_online_receivables" : "rpt_receivables", snapArgs) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
-      const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
+      const l = def.src === "online" ? await pull<Line>("rpt_online_lines", args)
+        : def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines([
         ...heads.map((h): Line => ({
