@@ -44,6 +44,10 @@ type Rord = {
   sku: string | null; item: string; category: string | null; last_supplier: string;
   reorder_level: number; total_qty: number; is_low: boolean;
 };
+type Req = {
+  request_no: string; request_date: string; store_id: string; warehouse: string; requested_by: string;
+  sku: string | null; item: string; category: string | null; requested: number; received: number; status: string;
+};
 type Hist = {
   store_id: string; sku: string | null; item: string; category: string | null;
   opening: number; purchase: number; sale: number; sale_return: number;
@@ -69,7 +73,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg" | "movedetail" | "reorder"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg" | "movedetail" | "reorder" | "request"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -152,6 +156,8 @@ const MOVE_COLS: Col[] = [
 ];
 const REORDER_COLS: Col[] = [C.code, C.desc, { label: "Last Supplier", get: (g) => g.a.customer || "" },
   qx("Reorder Level", 0, false), qx("Stock", 1), qx("To Order", 2)];
+const rq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
+const REQ_NUMS: Col[] = [rq("Requested", 0), rq("Received", 1), rq("Short", 2)];
 const hq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
 const HIST_COLS: Col[] = [
   hq("Opening", 0), hq("Purchase", 1), hq("Sale", 2), hq("Return", 3), hq("Transfer In", 4),
@@ -315,6 +321,22 @@ const DEFS: Def[] = [
     heading: (l) => (l.sku || "") + "  |  " + l.item + "  |  " + l.store_id, totalLabel: "Item Total", cols: MOVE_COLS },
   { id: "reorder-low", group: "Stock Status", title: "Reorder Level (Low Stock)", src: "reorder", snapshot: true, where: (l) => l.channel === "Low", heading: cat, cols: REORDER_COLS },
   { id: "reorder-all", group: "Stock Status", title: "Reorder Level (All Items)", src: "reorder", snapshot: true, heading: cat, cols: REORDER_COLS },
+  { id: "req-code", group: "Transfer Request", title: "Transfer Request (By Code)", src: "request", key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, ...REQ_NUMS] },
+  { id: "req-detail", group: "Transfer Request", title: "Transfer Request (By Detail)", src: "request", heading: cat,
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Request", get: (g) => g.a.sale_ref }, { label: "From Store", get: (g) => g.a.store_id },
+      { label: "Warehouse", get: (g) => g.a.payment_method || "" }, C.code, C.desc, ...REQ_NUMS, { label: "Status", get: (g) => g.a.channel || "" }] },
+  { id: "req-invoice", group: "Transfer Request", title: "Transfer Request (By Each Request)", src: "request", totalLabel: "Request Total",
+    heading: (l) => l.sale_ref + "  |  " + dmy(l.sale_date) + "  |  " + l.store_id + " > " + (l.payment_method || "") + "  |  " + (l.channel || ""),
+    cols: [C.code, C.desc, ...REQ_NUMS] },
+  { id: "req-store", group: "Transfer Request", title: "Transfer Request (By Store)", src: "request", key: (l) => l.store_id,
+    cols: [{ label: "Store", get: (g) => g.a.store_id }, { label: "Lines", right: true, total: true, get: (g) => g.n }, ...REQ_NUMS] },
+  { id: "req-status", group: "Transfer Request", title: "Transfer Request (By Status)", src: "request", key: (l) => l.channel || "",
+    cols: [{ label: "Status", get: (g) => g.a.channel || "" }, { label: "Lines", right: true, total: true, get: (g) => g.n }, ...REQ_NUMS] },
+  { id: "req-open", group: "Transfer Request", title: "Transfer Request (Not Yet Received)", src: "request",
+    where: (l) => ["awaiting_approval", "pending", "approved", "sent"].includes(l.channel || ""), heading: cat,
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Request", get: (g) => g.a.sale_ref }, { label: "From Store", get: (g) => g.a.store_id },
+      C.code, C.desc, rq("Requested", 0), { label: "Status", get: (g) => g.a.channel || "" }] },
   { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, ...HIST_COLS] },
   { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
@@ -396,6 +418,7 @@ export default function ReportCenterPage() {
       const prc = def.src === "pricechg" ? await pull<Prc>("rpt_price_changes", args) : [];
       const mvd = def.src === "movedetail" ? await pull<Mvd>("rpt_stock_moves_detail", args) : [];
       const rord = def.src === "reorder" ? await pull<Rord>("rpt_reorder", snapArgs) : [];
+      const req = def.src === "request" ? await pull<Req>("rpt_requests", args) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src === "online" ? await pull<Line>("rpt_online_lines", args)
         : def.src ? [] : await pull<Line>("rpt_sales_lines", args);
@@ -453,6 +476,12 @@ export default function ReportCenterPage() {
           payment_method: null, channel: r.is_low ? "Low" : "", sku: r.sku, item: r.item, category: r.category,
           qty: Number(r.total_qty), unit_price: 0, amount: 0, cost: null, is_foc: false,
           extra: [Number(r.reorder_level), Number(r.total_qty), Math.max(Number(r.reorder_level) - Number(r.total_qty), 0)],
+        })),
+        ...req.map((r, i): Line => ({
+          sale_id: String(i), sale_ref: r.request_no, sale_date: r.request_date, store_id: r.store_id, cashier: r.requested_by, salesman: null, customer: null,
+          payment_method: r.warehouse, channel: r.status, sku: r.sku, item: r.item, category: r.category,
+          qty: Number(r.requested), unit_price: 0, amount: 0, cost: null, is_foc: false,
+          extra: [Number(r.requested), Number(r.received), Math.max(Number(r.requested) - Number(r.received), 0)],
         })),
         ...hist.map((h, i): Line => ({
           sale_id: String(i), sale_ref: "", sale_date: to, store_id: h.store_id, cashier: null, salesman: null, customer: null,
