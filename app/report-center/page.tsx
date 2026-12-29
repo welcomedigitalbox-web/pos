@@ -32,6 +32,10 @@ type Rec = {
   sale_id: string; sale_ref: string; store_id: string; sale_date: string;
   customer: string; salesman: string | null; total: number; paid: number; balance: number; days: number; status?: string;
 };
+type Prc = {
+  effective_on: string; sku: string | null; item: string; category: string | null;
+  old_price: number; new_price: number; old_ws: number | null; new_ws: number | null; status: string;
+};
 type Hist = {
   store_id: string; sku: string | null; item: string; category: string | null;
   opening: number; purchase: number; sale: number; sale_return: number;
@@ -57,7 +61,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -125,6 +129,14 @@ const qtyOf = (l: Line) => l.qty;
 const profitOf = (l: Line) => l.amount - (l.cost || 0);
 const arCol = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => n0(g.x?.[k] || 0) });
 const AR_TOTAL = arCol("Invoice Total", 0), AR_PAID = arCol("Paid", 1), AR_BAL = arCol("Outstanding", 2);
+const prcCol = (label: string, k: number): Col => ({ label, right: true, get: (g) => n0(g.x?.[k] || 0) });
+const PRC_COLS: Col[] = [
+  { label: "Date", get: (g) => dmy(g.a.sale_date) }, C.code, C.desc,
+  prcCol("Old Price", 0), prcCol("New Price", 1),
+  { label: "Change %", right: true, get: (g) => { const o = g.x?.[0] || 0; return o ? pct(((g.x?.[1] || 0) - o) * 100 / o) : ""; } },
+  prcCol("Old Wholesale", 2), prcCol("New Wholesale", 3),
+  { label: "Status", get: (g) => g.a.channel || "" },
+];
 const hq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
 const HIST_COLS: Col[] = [
   hq("Opening", 0), hq("Purchase", 1), hq("Sale", 2), hq("Return", 3), hq("Transfer In", 4),
@@ -282,6 +294,8 @@ const DEFS: Def[] = [
   { id: "oar-aging", group: "Online Outstanding", title: "Online Outstanding Aging", src: "onlinear", snapshot: true, key: (l) => l.customer || "",
     sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
     cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, arCol("0-30 days", 3), arCol("31-60 days", 4), arCol("61-90 days", 5), arCol("Over 90", 6), AR_BAL] },
+  { id: "prc-detail", group: "Price Change", title: "Price Change (By Detail)", src: "pricechg", heading: cat, cols: PRC_COLS },
+  { id: "prc-pending", group: "Price Change", title: "Price Change (Pending Only)", src: "pricechg", where: (l) => l.channel === "Pending", heading: cat, cols: PRC_COLS },
   { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, ...HIST_COLS] },
   { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
@@ -360,6 +374,7 @@ export default function ReportCenterPage() {
       const bat = def.src === "batches" ? await pull<Batch>("rpt_stock_batches", snapArgs) : [];
       const rec = def.src === "receivable" || def.src === "onlinear"
         ? await pull<Rec>(def.src === "onlinear" ? "rpt_online_receivables" : "rpt_receivables", snapArgs) : [];
+      const prc = def.src === "pricechg" ? await pull<Prc>("rpt_price_changes", args) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src === "online" ? await pull<Line>("rpt_online_lines", args)
         : def.src ? [] : await pull<Line>("rpt_sales_lines", args);
@@ -400,6 +415,12 @@ export default function ReportCenterPage() {
             extra: [Number(r.total), Number(r.paid), b, d <= 30 ? b : 0, d > 30 && d <= 60 ? b : 0, d > 60 && d <= 90 ? b : 0, d > 90 ? b : 0],
           };
         }),
+        ...prc.map((r, i): Line => ({
+          sale_id: String(i), sale_ref: "", sale_date: r.effective_on, store_id: "", cashier: null, salesman: null, customer: null,
+          payment_method: null, channel: r.status, sku: r.sku, item: r.item, category: r.category,
+          qty: 1, unit_price: 0, amount: 0, cost: null, is_foc: false,
+          extra: [r.old_price, r.new_price, r.old_ws ?? 0, r.new_ws ?? 0].map(Number),
+        })),
         ...hist.map((h, i): Line => ({
           sale_id: String(i), sale_ref: "", sale_date: to, store_id: h.store_id, cashier: null, salesman: null, customer: null,
           payment_method: null, channel: null, sku: h.sku, item: h.item, category: h.category,
