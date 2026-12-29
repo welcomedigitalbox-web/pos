@@ -71,6 +71,8 @@ function footerLines(text: string) {
 const RULE = { borderTop: "1px solid #000", margin: "10px 0" };
 const ROW = { display: "flex", justifyContent: "space-between", gap: 12 };
 const MUTED = { color: "#000" };
+// Description | Qty | Price | Amount, sized for the 80mm slip.
+const COLS = "1fr 26px 58px 72px";
 
 export default function Receipt({ data }: { data: ReceiptData | null }) {
   if (!data) return null;
@@ -79,14 +81,14 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
   const date = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
 
   return (
-    <div id="receipt-print" style={{ fontSize: 12, lineHeight: 1.45 }}>
+    <div id="receipt-print" style={{ fontSize: 13, lineHeight: 1.5 }}>
       <div style={{ textAlign: "center", marginBottom: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: 0.3 }}>
           {data.businessName || data.storeId}
         </div>
-        {data.logoText && <div style={{ ...MUTED, fontSize: 11 }}>{data.logoText}</div>}
-        {data.address && <div style={{ ...MUTED, fontSize: 11, whiteSpace: "pre-line" }}>{String(data.address).replace(/\\n|\/n/g, "\n")}</div>}
-        {data.phone && <div style={{ ...MUTED, fontSize: 11 }}>{data.phone}</div>}
+        {data.logoText && <div style={{ ...MUTED, fontSize: 12 }}>{data.logoText}</div>}
+        {data.address && <div style={{ ...MUTED, fontSize: 12, whiteSpace: "pre-line" }}>{String(data.address).replace(/\\n|\/n/g, "\n")}</div>}
+        {data.phone && <div style={{ ...MUTED, fontSize: 12 }}>{data.phone}</div>}
       </div>
 
       <div style={RULE} />
@@ -101,32 +103,31 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
           <div style={RULE} />
           {data.customerName && (
             <>
-              <div style={{ ...MUTED, fontSize: 11 }}>Customer</div>
+              <div style={{ ...MUTED, fontSize: 12 }}>Customer</div>
               <div style={{ fontWeight: 600 }}>{data.customerName}</div>
             </>
           )}
           {data.cashierEmail && (
-            <div style={{ ...MUTED, fontSize: 11, marginTop: 2 }}>{data.cashierEmail.split("@")[0]}</div>
+            <div style={{ ...MUTED, fontSize: 12, marginTop: 2 }}>{data.cashierEmail.split("@")[0]}</div>
           )}
         </>
       )}
 
       <div style={RULE} />
 
-      <div style={{ ...ROW, ...MUTED, fontSize: 11, marginBottom: 6 }}>
-        <span>Item</span>
-        <span>Amount</span>
+      <div style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 4, fontSize: 12, marginBottom: 6, paddingBottom: 4, borderBottom: "1px dashed #000" }}>
+        <span>Description</span>
+        <span style={{ textAlign: "right" }}>Qty</span>
+        <span style={{ textAlign: "right" }}>Price</span>
+        <span style={{ textAlign: "right" }}>Amount</span>
       </div>
 
       {data.items.map((item, i) => (
-        <div key={i} style={{ marginBottom: 8 }}>
-          <div style={ROW}>
-            <span>{item.name}</span>
-            <span style={{ whiteSpace: "nowrap" }}>{fmt(item.lineTotal)}</span>
-          </div>
-          <div style={{ ...MUTED, fontSize: 11 }}>
-            {item.qty}{item.unit ? " " + item.unit : ""} × {fmt(item.price)}
-          </div>
+        <div key={i} style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 4, marginBottom: 8 }}>
+          <span style={{ overflowWrap: "anywhere" }}>{item.name}{item.unit ? " (" + item.unit + ")" : ""}</span>
+          <span style={{ textAlign: "right" }}>{item.qty}</span>
+          <span style={{ textAlign: "right" }}>{fmt(item.price)}</span>
+          <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>{fmt(item.lineTotal)}</span>
         </div>
       ))}
 
@@ -144,7 +145,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
             <span>-{mmk(data.promoDiscount)}</span>
           </div>
           {data.promoLabel && (
-            <div style={{ ...ROW, fontSize: 11, opacity: 0.75 }}>
+            <div style={{ ...ROW, fontSize: 12, opacity: 0.75 }}>
               <span>{data.promoLabel}</span>
             </div>
           )}
@@ -196,7 +197,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
       </div>
       {(data.paymentLines?.length ?? 0) > 1 &&
         data.paymentLines!.map((p, i) => (
-          <div key={i} style={{ ...ROW, fontSize: 11 }}>
+          <div key={i} style={{ ...ROW, fontSize: 12 }}>
             <span style={MUTED}>&nbsp;&nbsp;{p.method}</span>
             <span>{mmk(p.amount)}</span>
           </div>
@@ -235,11 +236,11 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
       {data.note && (
         <>
           <div style={RULE} />
-          <div style={{ ...MUTED, fontSize: 11 }}>{data.note}</div>
+          <div style={{ ...MUTED, fontSize: 12 }}>{data.note}</div>
         </>
       )}
 
-      <div style={{ textAlign: "center", marginTop: 16, fontSize: 11, ...MUTED }}>
+      <div style={{ textAlign: "center", marginTop: 16, fontSize: 12, ...MUTED }}>
         {footerLines(String(data.footerText || "Thank you!").replace(/\\n|\/n/g, "\n").replace(/[ \t]+(ရှင်|ရှင့်|ခင်ဗျာ|ဗျာ)(?=["”\s]*$)/g, "\u00A0$1"))}
       </div>
     </div>

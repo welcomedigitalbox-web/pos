@@ -61,10 +61,10 @@ body {
     left: 0;
     width: 80mm;
     padding: 4mm;
-    font-family: "Courier New", "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", monospace;
-    font-size: 12.5px;
+    font-family: var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", Arial, sans-serif;
+    font-size: 13px;
     font-weight: 600;
-    line-height: 1.35;
+    line-height: 1.45;
     color: #000;
   }
 }
