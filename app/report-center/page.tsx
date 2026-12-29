@@ -28,7 +28,13 @@ type Move = {
 };
 type StockNow = { store_id: string; sku: string | null; item: string; category: string | null; qty: number; avg_cost: number | null; price: number };
 type Batch = { store_id: string; sku: string | null; item: string; category: string | null; received: string; expiry: string | null; qty: number; unit_cost: number | null; supplier: string | null };
-type Pay = { sale_ref: string; cashier: string | null; store_id: string; paid_at: string; trans_no: string; method: string; amount: number };
+type Hist = {
+  store_id: string; sku: string | null; item: string; category: string | null;
+  opening: number; purchase: number; sale: number; sale_return: number;
+  trf_in: number; trf_out: number; damage: number; adjust: number; online: number; closing: number;
+};
+type Pay = {
+ sale_ref: string; cashier: string | null; store_id: string; paid_at: string; trans_no: string; method: string; amount: number };
 type Ret = {
   return_no: string; return_date: string; store_id: string; customer: string | null;
   sku: string | null; item: string; category: string | null;
@@ -47,7 +53,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -113,6 +119,12 @@ const pvCols = (labels: string[], fmt: (v: number) => string): Col[] => [
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 const qtyOf = (l: Line) => l.qty;
 const profitOf = (l: Line) => l.amount - (l.cost || 0);
+const hq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
+const HIST_COLS: Col[] = [
+  hq("Opening", 0), hq("Purchase", 1), hq("Sale", 2), hq("Return", 3), hq("Transfer In", 4),
+  hq("Transfer Out", 5), hq("Damage", 6), hq("Adjust", 7), hq("Online", 8),
+  { label: "Closing", right: true, total: true, get: (g) => q2(g.qty) },
+];
 
 const DEFS: Def[] = [
   { id: "sales-code", group: "Sales", title: "Sales (By Code)", key: (l) => l.sku || l.item, heading: cat,
@@ -233,6 +245,10 @@ const DEFS: Def[] = [
       { label: "ExpireDate", get: (g) => dmy(g.a.payment_method || "") }, balance,
       { label: "Pur Price", right: true, cost: true, get: (g) => n0(g.a.unit_price) },
       { label: "Amount", right: true, total: true, cost: true, get: (g) => n0(g.amount) }] },
+  { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
+    cols: [C.code, C.desc, ...HIST_COLS] },
+  { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
+    cols: [{ label: "Category", get: (g) => cat(g.a) }, ...HIST_COLS] },
   { id: "rin-code", group: "Return In", title: "ReturnIn (By Code)", src: "returns", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
   { id: "rin-customer", group: "Return In", title: "ReturnIn (By Customer)", src: "returns", key: (l) => (l.customer || "") + "|" + (l.sku || l.item),
@@ -301,6 +317,7 @@ export default function ReportCenterPage() {
       const snapArgs = { p_stores: args.p_stores };
       const stk = def.src === "stock" ? await pull<StockNow>("rpt_stock_now", snapArgs) : [];
       const bat = def.src === "batches" ? await pull<Batch>("rpt_stock_batches", snapArgs) : [];
+      const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines([
@@ -329,6 +346,12 @@ export default function ReportCenterPage() {
           sale_id: String(i), sale_ref: "", sale_date: r.received, store_id: r.store_id, cashier: null, salesman: null, customer: r.supplier,
           payment_method: r.expiry, channel: null, sku: r.sku, item: r.item, category: r.category,
           qty: Number(r.qty), unit_price: Number(r.unit_cost || 0), amount: Number(r.qty) * Number(r.unit_cost || 0), cost: null, is_foc: false,
+        })),
+        ...hist.map((h, i): Line => ({
+          sale_id: String(i), sale_ref: "", sale_date: to, store_id: h.store_id, cashier: null, salesman: null, customer: null,
+          payment_method: null, channel: null, sku: h.sku, item: h.item, category: h.category,
+          qty: Number(h.closing), unit_price: 0, amount: 0, cost: null, is_foc: false,
+          extra: [h.opening, h.purchase, h.sale, h.sale_return, h.trf_in, h.trf_out, h.damage, h.adjust, h.online].map(Number),
         })),
         ...pays.map((p, i): Line => ({
           sale_id: String(i), sale_ref: p.sale_ref, sale_date: p.paid_at.slice(0, 10), store_id: p.store_id,
