@@ -72,7 +72,7 @@ const RULE = { borderTop: "1px solid #000", margin: "10px 0" };
 const ROW = { display: "flex", justifyContent: "space-between", gap: 12 };
 const MUTED = { color: "#000" };
 // Description | Qty | Price | Amount, sized for the 80mm slip.
-const COLS = "1fr 26px 58px 72px";
+const COLS = "1fr 30px 66px 78px";
 
 export default function Receipt({ data }: { data: ReceiptData | null }) {
   if (!data) return null;
@@ -87,7 +87,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
           {data.businessName || data.storeId}
         </div>
         {data.logoText && <div style={{ ...MUTED, fontSize: 12 }}>{data.logoText}</div>}
-        {data.address && <div style={{ ...MUTED, fontSize: 12, whiteSpace: "pre-line" }}>{String(data.address).replace(/\\n|\/n/g, "\n")}</div>}
+        {data.address && <div style={{ ...MUTED, fontSize: 10, lineHeight: 1.6, whiteSpace: "pre-line" }}>{String(data.address).replace(/\\n|\/n/g, "\n")}</div>}
         {data.phone && <div style={{ ...MUTED, fontSize: 12 }}>{data.phone}</div>}
       </div>
 
@@ -115,7 +115,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
 
       <div style={RULE} />
 
-      <div style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 4, fontSize: 12, marginBottom: 6, paddingBottom: 4, borderBottom: "1px dashed #000" }}>
+      <div style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 8, fontSize: 12, marginBottom: 6, paddingBottom: 4, borderBottom: "1px dashed #000" }}>
         <span>Description</span>
         <span style={{ textAlign: "right" }}>Qty</span>
         <span style={{ textAlign: "right" }}>Price</span>
@@ -123,11 +123,14 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
       </div>
 
       {data.items.map((item, i) => (
-        <div key={i} style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 4, marginBottom: 8 }}>
-          <span style={{ overflowWrap: "anywhere" }}>{item.name}{item.unit ? " (" + item.unit + ")" : ""}</span>
-          <span style={{ textAlign: "right" }}>{item.qty}</span>
-          <span style={{ textAlign: "right" }}>{fmt(item.price)}</span>
-          <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>{fmt(item.lineTotal)}</span>
+        <div key={i} style={{ marginBottom: 8 }}>
+          <div style={{ overflowWrap: "anywhere" }}>{item.name}{item.unit ? " (" + item.unit + ")" : ""}</div>
+          <div style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 8 }}>
+            <span />
+            <span style={{ textAlign: "right" }}>{item.qty}</span>
+            <span style={{ textAlign: "right" }}>{fmt(item.price)}</span>
+            <span style={{ textAlign: "right", whiteSpace: "nowrap" }}>{fmt(item.lineTotal)}</span>
+          </div>
         </div>
       ))}
 
@@ -240,7 +243,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
         </>
       )}
 
-      <div style={{ textAlign: "center", marginTop: 16, fontSize: 10, lineHeight: 1.4, ...MUTED }}>
+      <div style={{ textAlign: "center", marginTop: 16, fontSize: 10, lineHeight: 1.9, ...MUTED }}>
         {footerLines(String(data.footerText || "Thank you!").replace(/\\n|\/n/g, "\n").replace(/[ \t]+(ရှင်|ရှင့်|ခင်ဗျာ|ဗျာ)(?=["”\s]*$)/g, "\u00A0$1"))}
       </div>
     </div>
