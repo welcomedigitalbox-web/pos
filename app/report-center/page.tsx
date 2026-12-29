@@ -28,6 +28,10 @@ type Move = {
 };
 type StockNow = { store_id: string; sku: string | null; item: string; category: string | null; qty: number; avg_cost: number | null; price: number };
 type Batch = { store_id: string; sku: string | null; item: string; category: string | null; received: string; expiry: string | null; qty: number; unit_cost: number | null; supplier: string | null };
+type Rec = {
+  sale_id: string; sale_ref: string; store_id: string; sale_date: string;
+  customer: string; salesman: string | null; total: number; paid: number; balance: number; days: number;
+};
 type Hist = {
   store_id: string; sku: string | null; item: string; category: string | null;
   opening: number; purchase: number; sale: number; sale_return: number;
@@ -53,7 +57,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -119,6 +123,8 @@ const pvCols = (labels: string[], fmt: (v: number) => string): Col[] => [
 const DAYS = Array.from({ length: 31 }, (_, i) => String(i + 1));
 const qtyOf = (l: Line) => l.qty;
 const profitOf = (l: Line) => l.amount - (l.cost || 0);
+const arCol = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => n0(g.x?.[k] || 0) });
+const AR_TOTAL = arCol("Invoice Total", 0), AR_PAID = arCol("Paid", 1), AR_BAL = arCol("Outstanding", 2);
 const hq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
 const HIST_COLS: Col[] = [
   hq("Opening", 0), hq("Purchase", 1), hq("Sale", 2), hq("Return", 3), hq("Transfer In", 4),
@@ -247,6 +253,20 @@ const DEFS: Def[] = [
       { label: "ExpireDate", get: (g) => dmy(g.a.payment_method || "") }, balance,
       { label: "Pur Price", right: true, cost: true, get: (g) => n0(g.a.unit_price) },
       { label: "Amount", right: true, total: true, cost: true, get: (g) => n0(g.amount) }] },
+  { id: "ar-summary", group: "Customer Outstanding", title: "Customer Outstanding (Summary)", src: "receivable", snapshot: true, key: (l) => l.customer || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, { label: "Invoices", right: true, total: true, get: (g) => g.n }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "ar-detail", group: "Customer Outstanding", title: "Customer Outstanding (By Invoice)", src: "receivable", snapshot: true,
+    heading: (l) => l.customer || "", totalLabel: "Customer Total",
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Invoice", get: (g) => g.a.sale_ref }, { label: "Location", get: (g) => g.a.store_id },
+      { label: "Days", right: true, get: (g) => g.a.channel || "" }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "ar-top", group: "Customer Outstanding", title: "Top Customer Outstanding", src: "receivable", snapshot: true, top: true, key: (l) => l.customer || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, { label: "Invoices", right: true, total: true, get: (g) => g.n }, AR_BAL,
+      { label: "%", right: true, get: (g, _i, t) => share(g.x?.[2] || 0, t.x?.[2] || 0) }] },
+  { id: "ar-aging", group: "Customer Outstanding", title: "Customer Outstanding Aging", src: "receivable", snapshot: true, key: (l) => l.customer || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, arCol("0-30 days", 3), arCol("31-60 days", 4), arCol("61-90 days", 5), arCol("Over 90", 6), AR_BAL] },
   { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, ...HIST_COLS] },
   { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
@@ -319,6 +339,7 @@ export default function ReportCenterPage() {
       const snapArgs = { p_stores: args.p_stores };
       const stk = def.src === "stock" ? await pull<StockNow>("rpt_stock_now", snapArgs) : [];
       const bat = def.src === "batches" ? await pull<Batch>("rpt_stock_batches", snapArgs) : [];
+      const rec = def.src === "receivable" ? await pull<Rec>("rpt_receivables", snapArgs) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
@@ -349,6 +370,15 @@ export default function ReportCenterPage() {
           payment_method: r.expiry, channel: null, sku: r.sku, item: r.item, category: r.category,
           qty: Number(r.qty), unit_price: Number(r.unit_cost || 0), amount: Number(r.qty) * Number(r.unit_cost || 0), cost: null, is_foc: false,
         })),
+        ...rec.map((r): Line => {
+          const d = Number(r.days), b = Number(r.balance);
+          return {
+            sale_id: r.sale_id, sale_ref: r.sale_ref, sale_date: r.sale_date, store_id: r.store_id, cashier: null, salesman: r.salesman,
+            customer: r.customer, payment_method: null, channel: String(d), sku: null, item: r.customer, category: null,
+            qty: 1, unit_price: Number(r.total), amount: b, cost: null, is_foc: false,
+            extra: [Number(r.total), Number(r.paid), b, d <= 30 ? b : 0, d > 30 && d <= 60 ? b : 0, d > 60 && d <= 90 ? b : 0, d > 90 ? b : 0],
+          };
+        }),
         ...hist.map((h, i): Line => ({
           sale_id: String(i), sale_ref: "", sale_date: to, store_id: h.store_id, cashier: null, salesman: null, customer: null,
           payment_method: null, channel: null, sku: h.sku, item: h.item, category: h.category,
