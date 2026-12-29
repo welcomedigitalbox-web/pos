@@ -30,7 +30,7 @@ type StockNow = { store_id: string; sku: string | null; item: string; category: 
 type Batch = { store_id: string; sku: string | null; item: string; category: string | null; received: string; expiry: string | null; qty: number; unit_cost: number | null; supplier: string | null };
 type Rec = {
   sale_id: string; sale_ref: string; store_id: string; sale_date: string;
-  customer: string; salesman: string | null; total: number; paid: number; balance: number; days: number;
+  customer: string; salesman: string | null; total: number; paid: number; balance: number; days: number; status?: string;
 };
 type Hist = {
   store_id: string; sku: string | null; item: string; category: string | null;
@@ -57,7 +57,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -267,6 +267,21 @@ const DEFS: Def[] = [
   { id: "ar-aging", group: "Customer Outstanding", title: "Customer Outstanding Aging", src: "receivable", snapshot: true, key: (l) => l.customer || "",
     sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
     cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, arCol("0-30 days", 3), arCol("31-60 days", 4), arCol("61-90 days", 5), arCol("Over 90", 6), AR_BAL] },
+  { id: "oar-summary", group: "Online Outstanding", title: "Online Outstanding (By Customer)", src: "onlinear", snapshot: true, key: (l) => l.customer || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, { label: "Orders", right: true, total: true, get: (g) => g.n }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "oar-detail", group: "Online Outstanding", title: "Online Outstanding (By Order)", src: "onlinear", snapshot: true,
+    heading: (l) => l.customer || "", totalLabel: "Customer Total",
+    cols: [{ label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Order", get: (g) => g.a.sale_ref }, { label: "Status", get: (g) => g.a.payment_method || "" },
+      { label: "Days", right: true, get: (g) => g.a.channel || "" }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "oar-status", group: "Online Outstanding", title: "Online Outstanding (By Status)", src: "onlinear", snapshot: true, key: (l) => l.payment_method || "",
+    cols: [{ label: "Status", get: (g) => g.a.payment_method || "" }, { label: "Orders", right: true, total: true, get: (g) => g.n }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "oar-salesman", group: "Online Outstanding", title: "Online Outstanding (By Salesman)", src: "onlinear", snapshot: true, key: (l) => l.salesman || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Salesman", get: (g) => g.a.salesman || "" }, { label: "Orders", right: true, total: true, get: (g) => g.n }, AR_TOTAL, AR_PAID, AR_BAL] },
+  { id: "oar-aging", group: "Online Outstanding", title: "Online Outstanding Aging", src: "onlinear", snapshot: true, key: (l) => l.customer || "",
+    sort: (x, y) => (y.x?.[2] || 0) - (x.x?.[2] || 0),
+    cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, arCol("0-30 days", 3), arCol("31-60 days", 4), arCol("61-90 days", 5), arCol("Over 90", 6), AR_BAL] },
   { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, ...HIST_COLS] },
   { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
@@ -339,7 +354,8 @@ export default function ReportCenterPage() {
       const snapArgs = { p_stores: args.p_stores };
       const stk = def.src === "stock" ? await pull<StockNow>("rpt_stock_now", snapArgs) : [];
       const bat = def.src === "batches" ? await pull<Batch>("rpt_stock_batches", snapArgs) : [];
-      const rec = def.src === "receivable" ? await pull<Rec>("rpt_receivables", snapArgs) : [];
+      const rec = def.src === "receivable" || def.src === "onlinear"
+        ? await pull<Rec>(def.src === "onlinear" ? "rpt_online_receivables" : "rpt_receivables", snapArgs) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
@@ -374,7 +390,7 @@ export default function ReportCenterPage() {
           const d = Number(r.days), b = Number(r.balance);
           return {
             sale_id: r.sale_id, sale_ref: r.sale_ref, sale_date: r.sale_date, store_id: r.store_id, cashier: null, salesman: r.salesman,
-            customer: r.customer, payment_method: null, channel: String(d), sku: null, item: r.customer, category: null,
+            customer: r.customer, payment_method: r.status || null, channel: String(d), sku: null, item: r.customer, category: null,
             qty: 1, unit_price: Number(r.total), amount: b, cost: null, is_foc: false,
             extra: [Number(r.total), Number(r.paid), b, d <= 30 ? b : 0, d > 30 && d <= 60 ? b : 0, d > 60 && d <= 90 ? b : 0, d > 90 ? b : 0],
           };
