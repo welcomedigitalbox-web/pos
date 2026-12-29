@@ -36,6 +36,14 @@ type Prc = {
   effective_on: string; sku: string | null; item: string; category: string | null;
   old_price: number; new_price: number; old_ws: number | null; new_ws: number | null; status: string;
 };
+type Mvd = {
+  store_id: string; sku: string | null; item: string; category: string | null;
+  move_date: string; kind: string; ref: string; qty: number; balance: number;
+};
+type Rord = {
+  sku: string | null; item: string; category: string | null; last_supplier: string;
+  reorder_level: number; total_qty: number; is_low: boolean;
+};
 type Hist = {
   store_id: string; sku: string | null; item: string; category: string | null;
   opening: number; purchase: number; sale: number; sale_return: number;
@@ -61,7 +69,7 @@ type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg" | "movedetail" | "reorder"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -137,6 +145,13 @@ const PRC_COLS: Col[] = [
   prcCol("Old Wholesale", 2), prcCol("New Wholesale", 3),
   { label: "Status", get: (g) => g.a.channel || "" },
 ];
+const qx = (label: string, k: number, total = true): Col => ({ label, right: true, total, get: (g) => q2(g.x?.[k] || 0) });
+const MOVE_COLS: Col[] = [
+  { label: "Date", get: (g) => dmy(g.a.sale_date) }, { label: "Type", get: (g) => g.a.channel || "" },
+  { label: "Reference", get: (g) => g.a.sale_ref }, qx("In", 1), qx("Out", 2), qx("Balance", 0, false),
+];
+const REORDER_COLS: Col[] = [C.code, C.desc, { label: "Last Supplier", get: (g) => g.a.customer || "" },
+  qx("Reorder Level", 0, false), qx("Stock", 1), qx("To Order", 2)];
 const hq = (label: string, k: number): Col => ({ label, right: true, total: true, get: (g) => q2(g.x?.[k] || 0) });
 const HIST_COLS: Col[] = [
   hq("Opening", 0), hq("Purchase", 1), hq("Sale", 2), hq("Return", 3), hq("Transfer In", 4),
@@ -296,6 +311,10 @@ const DEFS: Def[] = [
     cols: [{ label: "Customer", get: (g) => g.a.customer || "" }, arCol("0-30 days", 3), arCol("31-60 days", 4), arCol("61-90 days", 5), arCol("Over 90", 6), AR_BAL] },
   { id: "prc-detail", group: "Price Change", title: "Price Change (By Detail)", src: "pricechg", heading: cat, cols: PRC_COLS },
   { id: "prc-pending", group: "Price Change", title: "Price Change (Pending Only)", src: "pricechg", where: (l) => l.channel === "Pending", heading: cat, cols: PRC_COLS },
+  { id: "hist-moves", group: "Stock History", title: "Stock Movement Detail", src: "movedetail",
+    heading: (l) => (l.sku || "") + "  |  " + l.item + "  |  " + l.store_id, totalLabel: "Item Total", cols: MOVE_COLS },
+  { id: "reorder-low", group: "Stock Status", title: "Reorder Level (Low Stock)", src: "reorder", snapshot: true, where: (l) => l.channel === "Low", heading: cat, cols: REORDER_COLS },
+  { id: "reorder-all", group: "Stock Status", title: "Reorder Level (All Items)", src: "reorder", snapshot: true, heading: cat, cols: REORDER_COLS },
   { id: "hist-code", group: "Stock History", title: "Stock History (By Code)", src: "history", key: (l) => l.sku || l.item, heading: cat,
     cols: [C.code, C.desc, ...HIST_COLS] },
   { id: "hist-category", group: "Stock History", title: "Stock History (By Category)", src: "history", key: cat,
@@ -375,6 +394,8 @@ export default function ReportCenterPage() {
       const rec = def.src === "receivable" || def.src === "onlinear"
         ? await pull<Rec>(def.src === "onlinear" ? "rpt_online_receivables" : "rpt_receivables", snapArgs) : [];
       const prc = def.src === "pricechg" ? await pull<Prc>("rpt_price_changes", args) : [];
+      const mvd = def.src === "movedetail" ? await pull<Mvd>("rpt_stock_moves_detail", args) : [];
+      const rord = def.src === "reorder" ? await pull<Rord>("rpt_reorder", snapArgs) : [];
       const hist = def.src === "history" ? await pull<Hist>("rpt_stock_history", args) : [];
       const l = def.src === "online" ? await pull<Line>("rpt_online_lines", args)
         : def.src ? [] : await pull<Line>("rpt_sales_lines", args);
@@ -420,6 +441,18 @@ export default function ReportCenterPage() {
           payment_method: null, channel: r.status, sku: r.sku, item: r.item, category: r.category,
           qty: 1, unit_price: 0, amount: 0, cost: null, is_foc: false,
           extra: [r.old_price, r.new_price, r.old_ws ?? 0, r.new_ws ?? 0].map(Number),
+        })),
+        ...mvd.map((m, i): Line => ({
+          sale_id: String(i), sale_ref: m.ref, sale_date: m.move_date, store_id: m.store_id, cashier: null, salesman: null, customer: null,
+          payment_method: null, channel: m.kind, sku: m.sku, item: m.item, category: m.category,
+          qty: Number(m.qty), unit_price: 0, amount: 0, cost: null, is_foc: false,
+          extra: [Number(m.balance), Number(m.qty) > 0 ? Number(m.qty) : 0, Number(m.qty) < 0 ? -Number(m.qty) : 0],
+        })),
+        ...rord.map((r, i): Line => ({
+          sale_id: String(i), sale_ref: "", sale_date: today(), store_id: "", cashier: null, salesman: null, customer: r.last_supplier,
+          payment_method: null, channel: r.is_low ? "Low" : "", sku: r.sku, item: r.item, category: r.category,
+          qty: Number(r.total_qty), unit_price: 0, amount: 0, cost: null, is_foc: false,
+          extra: [Number(r.reorder_level), Number(r.total_qty), Math.max(Number(r.reorder_level) - Number(r.total_qty), 0)],
         })),
         ...hist.map((h, i): Line => ({
           sale_id: String(i), sale_ref: "", sale_date: to, store_id: h.store_id, cashier: null, salesman: null, customer: null,
