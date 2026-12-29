@@ -240,7 +240,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
         </>
       )}
 
-      <div style={{ textAlign: "center", marginTop: 16, fontSize: 12, ...MUTED }}>
+      <div style={{ textAlign: "center", marginTop: 16, fontSize: 10, lineHeight: 1.4, ...MUTED }}>
         {footerLines(String(data.footerText || "Thank you!").replace(/\\n|\/n/g, "\n").replace(/[ \t]+(ရှင်|ရှင့်|ခင်ဗျာ|ဗျာ)(?=["”\s]*$)/g, "\u00A0$1"))}
       </div>
     </div>
