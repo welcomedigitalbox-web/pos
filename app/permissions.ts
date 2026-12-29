@@ -65,6 +65,7 @@ export type UserRole =
   | "cashier"
   | "online_sale"
   | "wholesale"
+  | "brand_exe"
   | "sale_manager"
   | "merchandising_staff"
   | "warehouse_staff"
@@ -205,6 +206,13 @@ export const DEFAULT_PERMISSIONS: Record<Exclude<UserRole, "admin">, PageKey[]> 
     "history", "customers", "inventory", "sales-performance",
     ...COMMON_ALL_ROLES,
   ],
+  // Brand executive: wholesale's pages plus the sales reports. Cost stays
+  // hidden because it is not in report_sees_cost().
+  brand_exe: [
+    "history", "customers", "inventory", "sales-performance",
+    "order-lookup", "report-center", "sales-report",
+    ...COMMON_ALL_ROLES,
+  ],
 
   // Whole-department roles: everything in their own area, plus reports.
   sale_manager: [...pagesIn("sale", "customer", "reports"), ...COMMON_ALL_ROLES],
@@ -280,6 +288,7 @@ export const ROLE_OPTIONS: UserRole[] = [
   "cashier",
   "online_sale",
   "wholesale",
+  "brand_exe",
   "sale_manager",
   "merchandising_staff",
   "warehouse_staff",
@@ -338,7 +347,7 @@ export const APPROVER_ROLES: string[] = MANAGER_TIER;
 // department first and offers only these, so a warehouse hire cannot be
 // saved as a cashier by a slip of the mouse.
 export const DEPARTMENT_ROLES: Record<string, UserRole[]> = {
-  sale: ["cashier", "online_sale", "wholesale", "sale_manager"],
+  sale: ["cashier", "online_sale", "wholesale", "brand_exe", "sale_manager"],
   merchandising: ["merchandising_staff", "merchandising_manager"],
   warehouse: ["warehouse_staff", "warehouse_manager"],
   finance: ["accountant", "finance_manager"],
