@@ -367,8 +367,8 @@ export default function Nav() {
         {navHidden ? "›" : "‹"}
       </button>
 
-      <div className="nav-shift sm:ml-56">
-        <div className="sticky top-0 z-20 bg-white border-b border-slate-200">
+      <div className="nav-shift sm:ml-56 sticky top-0 z-20 bg-white print:static">
+        <div className="border-b border-slate-200">
           <div className="px-3 sm:px-4 py-2 sm:py-3 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <button className="sm:hidden text-xl leading-none shrink-0" onClick={() => setMobileOpen(true)}>
