@@ -52,6 +52,8 @@ const DEFAULT_PRICE_SIZE = { w: 45, h: 25 };
 const PRICE_KEY = "edu.priceTagSize";
 const A4_USABLE_MM = 194;
 const A4_USABLE_H = 281;
+// Same Burmese-safe stack the receipt uses, so stacked marks print whole.
+const NAME_FONT = 'var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", Arial, sans-serif';
 
 export default function LabelsPage() {
   const { profile } = useAuth();
@@ -332,8 +334,9 @@ export default function LabelsPage() {
           >
             {showName && (
               <div style={{
-                fontSize: "2.4mm", lineHeight: 1.1, textAlign: "center",
-                maxHeight: `${cur.h * 0.3}mm`, overflow: "hidden",
+                fontFamily: NAME_FONT, fontWeight: 600,
+                fontSize: "2.4mm", lineHeight: 1.5, textAlign: "center",
+                maxHeight: `${cur.h * 0.36}mm`, overflow: "hidden",
               }}>
                 {l.name}
               </div>
@@ -638,8 +641,10 @@ export default function LabelsPage() {
           >
             {showName && (
               <div style={{
-                fontSize: "2.2mm", lineHeight: 1.15, textAlign: "center",
-                maxHeight: "5mm", overflow: "hidden", marginBottom: "0.8mm",
+                fontFamily: NAME_FONT, fontWeight: 600,
+                fontSize: "2.3mm", lineHeight: 1.6, textAlign: "center",
+                maxHeight: "3.9mm", maxWidth: "100%", overflow: "hidden",
+                whiteSpace: "nowrap", textOverflow: "ellipsis", marginBottom: "0.4mm",
               }}>
                 {l.name}
               </div>
