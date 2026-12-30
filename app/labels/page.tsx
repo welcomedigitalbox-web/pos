@@ -45,6 +45,12 @@ type Line = {
 const DEFAULT_SIZE = { w: 38, h: 25, across: 3 };
 const SIZE_KEY = "edu.labelSize";
 
+// Price tags go on an ordinary A4 sheet and are cut out by hand, so they can
+// be small. 194mm is what is left of A4's 210mm after an 8mm margin each side.
+const DEFAULT_PRICE_SIZE = { w: 48, h: 30 };
+const PRICE_KEY = "edu.priceTagSize";
+const A4_USABLE_MM = 194;
+
 export default function LabelsPage() {
   const { profile } = useAuth();
   const { storeId } = useStore();
@@ -66,17 +72,30 @@ export default function LabelsPage() {
   const [pos, setPos] = useState<{ id: string; po_number: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState("");
+  // Two jobs on one page: stickers on the roll, and price tags on A4.
+  const [mode, setMode] = useState<"barcode" | "price">("barcode");
+  const [psize, setPsize] = useState(DEFAULT_PRICE_SIZE);
+  const [showSup, setShowSup] = useState(true);
 
   useEffect(() => {
     try {
       const saved = localStorage.getItem(SIZE_KEY);
       if (saved) setSize({ ...DEFAULT_SIZE, ...JSON.parse(saved) });
+      const savedPrice = localStorage.getItem(PRICE_KEY);
+      if (savedPrice) setPsize({ ...DEFAULT_PRICE_SIZE, ...JSON.parse(savedPrice) });
     } catch {
       // A browser that will not keep it is not a reason to stop working.
     }
   }, []);
 
   function setDim(k: "w" | "h" | "across", v: number) {
+    if (mode === "price") {
+      if (k === "across") return;
+      const p = { ...psize, [k]: v };
+      setPsize(p);
+      try { localStorage.setItem(PRICE_KEY, JSON.stringify(p)); } catch {}
+      return;
+    }
     const next = { ...size, [k]: v };
     setSize(next);
     try { localStorage.setItem(SIZE_KEY, JSON.stringify(next)); } catch {}
@@ -253,7 +272,14 @@ export default function LabelsPage() {
   );
 
   const total = stickers.length;
-  const barcodeWidth = size.w - 6;
+  // What is on screen and what goes to the printer: the roll, or A4.
+  const cur = mode === "price"
+    ? { w: psize.w, h: psize.h, across: Math.max(1, Math.floor(A4_USABLE_MM / Math.max(1, psize.w))) }
+    : size;
+  const pageRule = mode === "price"
+    ? "size: A4 portrait; margin: 8mm;"
+    : `size: ${size.across * size.w}mm ${size.h}mm; margin: 0;`;
+  const barcodeWidth = cur.w - 6;
   const tooNarrow = lines.filter(
     (l) => l.code && moduleWidthMm(l.code, barcodeWidth) < 0.25
   );
@@ -261,12 +287,66 @@ export default function LabelsPage() {
 
   if (!profile || !hasPermission(profile, "labels")) return null;
 
+  const priceSheet = mode === "price" ? (
+    <div
+      id="sheet"
+      style={{
+        display: "grid",
+        gridTemplateColumns: `repeat(${cur.across}, ${cur.w}mm)`,
+        width: `${cur.across * cur.w}mm`,
+      }}
+    >
+      {stickers.map((l, n) => {
+        const sup = codesFor(l.product_id, l.variant_id, l.sku).find((c) => c.kind === "supplier")?.barcode;
+        return (
+          <div
+            key={n}
+            style={{
+              width: `${cur.w}mm`,
+              height: `${cur.h}mm`,
+              padding: "1.2mm 1.5mm",
+              boxSizing: "border-box",
+              overflow: "hidden",
+              border: "0.2mm dashed #999",
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              justifyContent: "space-between",
+              breakInside: "avoid",
+            }}
+          >
+            {showName && (
+              <div style={{
+                fontSize: "2.4mm", lineHeight: 1.15, textAlign: "center",
+                maxHeight: `${cur.h * 0.3}mm`, overflow: "hidden",
+              }}>
+                {l.name}
+              </div>
+            )}
+            <div style={{ fontSize: `${Math.min(6, cur.h * 0.2)}mm`, fontWeight: 700, lineHeight: 1 }}>
+              {Math.round(l.price).toLocaleString()} MMK
+            </div>
+            <div
+              style={{ width: `${barcodeWidth}mm`, height: `${cur.h * 0.28}mm` }}
+              dangerouslySetInnerHTML={{
+                __html: code128Svg(l.code, { widthMm: barcodeWidth, heightMm: cur.h * 0.28 }),
+              }}
+            />
+            <div style={{ fontSize: "2mm", letterSpacing: "0.2mm", textAlign: "center" }}>
+              {l.code}{showSup && sup && sup !== l.code ? ` \u00b7 Sup: ${sup}` : ""}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  ) : null;
+
   return (
     <div className="p-4 sm:p-6 max-w-5xl print:p-0">
       <style>{`
         @media print {
           /* The roll, not a page of A4. Margins are the printer's job. */
-          @page { size: ${size.across * size.w}mm ${size.h}mm; margin: 0; }
+          @page { ${pageRule} }
           body * { visibility: hidden; }
           #sheet, #sheet * { visibility: visible; }
           #sheet { position: absolute; left: 0; top: 0; }
@@ -281,29 +361,44 @@ export default function LabelsPage() {
         <h1 className="text-xl font-semibold">{t("labels_title")}</h1>
         <p className="text-sm text-slate-500 mt-0.5 mb-4">{t("labels_subtitle")}</p>
 
+        <div className="flex gap-1 mb-4 border-b border-slate-200">
+          {(["barcode", "price"] as const).map((m) => (
+            <button key={m} onClick={() => setMode(m)}
+              className={"px-4 py-2 text-sm font-medium -mb-px border-b-2 " +
+                (mode === m ? "border-blue-600 text-blue-700" : "border-transparent text-slate-500 hover:text-slate-700")}>
+              {m === "barcode" ? "Barcode" : "Price tag"}
+            </button>
+          ))}
+        </div>
+        {mode === "price" && (
+          <p className="text-xs text-slate-500 -mt-2 mb-3">
+            A4 sheet, cut by hand. Each tag: name, price, barcode and supplier code. Choose the size below; the number across is worked out from it.
+          </p>
+        )}
+
         <div className="bg-white border border-slate-200 rounded-xl p-4 mb-4">
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="text-xs text-slate-500">{t("labels_w")}</label>
-              <input type="number" step="0.5" value={size.w}
+              <input type="number" step="0.5" value={cur.w}
                 onChange={(e) => setDim("w", Number(e.target.value))}
                 className="block w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-sm mt-1" />
             </div>
             <div>
               <label className="text-xs text-slate-500">{t("labels_h")}</label>
-              <input type="number" step="0.5" value={size.h}
+              <input type="number" step="0.5" value={cur.h}
                 onChange={(e) => setDim("h", Number(e.target.value))}
                 className="block w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-sm mt-1" />
             </div>
             <div>
               <label className="text-xs text-slate-500">{t("labels_across")}</label>
-              <input type="number" min={1} max={6} value={size.across}
+              <input type="number" min={1} max={6} value={cur.across} disabled={mode === "price"}
                 onChange={(e) => setDim("across", Number(e.target.value))}
                 className="block w-16 border border-slate-200 rounded-lg px-2 py-1.5 text-sm mt-1" />
             </div>
             <div className="text-xs text-slate-500 pb-2">
-              {t("labels_rollWidth")}: <strong>{(size.w * size.across).toFixed(1)}mm</strong>
-              <span className="block text-slate-400">{t("labels_rollHint")}</span>
+              {mode === "price" ? "A4" : t("labels_rollWidth")}: <strong>{mode === "price" ? `${cur.across} across` : `${(size.w * size.across).toFixed(1)}mm`}</strong>
+              {mode === "barcode" && <span className="block text-slate-400">{t("labels_rollHint")}</span>}
             </div>
             <div>
               <label className="text-xs text-slate-500">{t("labels_fromPo")}</label>
@@ -318,10 +413,18 @@ export default function LabelsPage() {
               <input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} />
               {t("labels_showName")}
             </label>
-            <label className="flex items-center gap-1.5 text-sm pb-2">
-              <input type="checkbox" checked={showPrice} onChange={(e) => setShowPrice(e.target.checked)} />
-              {t("labels_showPrice")}
-            </label>
+            {mode === "barcode" && (
+              <label className="flex items-center gap-1.5 text-sm pb-2">
+                <input type="checkbox" checked={showPrice} onChange={(e) => setShowPrice(e.target.checked)} />
+                {t("labels_showPrice")}
+              </label>
+            )}
+            {mode === "price" && (
+              <label className="flex items-center gap-1.5 text-sm pb-2">
+                <input type="checkbox" checked={showSup} onChange={(e) => setShowSup(e.target.checked)} />
+                Supplier code
+              </label>
+            )}
           </div>
 
           <div className="mt-3">
@@ -477,6 +580,7 @@ export default function LabelsPage() {
 
       {/* The sheet itself. Sized in millimetres so what prints is what the
           roll expects, whatever the screen is doing. */}
+      {mode === "barcode" && (
       <div
         id="sheet"
         style={{
@@ -529,6 +633,8 @@ export default function LabelsPage() {
           </div>
         ))}
       </div>
+      )}
+      {priceSheet}
 
       {toast && (
         <div className="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm z-50">
