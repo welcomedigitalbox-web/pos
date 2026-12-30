@@ -6,7 +6,8 @@ import { Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./auth-context";
 import { useLanguage } from "./language-context";
-import { PAGE_OPTIONS, hasPermission, type PageKey } from "./permissions";
+import { PAGE_OPTIONS, hasPermission, seesCost, type PageKey } from "./permissions";
+import { REPORT_CATALOG } from "./report-catalog";
 
 // One box for everything: pages, products, POs, transfers, requests, receipts,
 // customers, suppliers. Each kind is searched only when the person may open
@@ -17,7 +18,7 @@ type Group = { label: string; hits: Hit[] };
 type Source = {
   label: string;
   perm: PageKey[];
-  run: (q: string) => Promise<Hit[]>;
+  run: (q: string, canCost: boolean) => Promise<Hit[]>;
 };
 
 // Characters that would break a PostgREST filter string.
@@ -25,6 +26,17 @@ const clean = (s: string) => s.replace(/[%_,()\\*]/g, " ").trim();
 const num = (n: unknown) => Number(n || 0).toLocaleString() + " MMK";
 
 const SOURCES: Source[] = [
+  {
+    label: "Reports",
+    perm: ["report-center"],
+    run: async (q, canCost) => {
+      const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+      return REPORT_CATALOG
+        .filter((r) => (!r.cost || canCost) && words.every((w) => (r.title + " " + r.group).toLowerCase().includes(w)))
+        .slice(0, 8)
+        .map((r) => ({ id: r.id, title: r.title, sub: r.group, href: `/report-center?r=${r.id}` }));
+    },
+  },
   {
     label: "Products",
     perm: ["products", "inventory"],
@@ -177,7 +189,7 @@ export default function GlobalSearch() {
       const found = await Promise.all(
         SOURCES.map(async (s) => {
           if (!s.perm.some((k) => hasPermission(profile, k))) return { label: s.label, hits: [] as Hit[] };
-          try { return { label: s.label, hits: await s.run(term) }; }
+          try { return { label: s.label, hits: await s.run(term, seesCost(profile)) }; }
           catch { return { label: s.label, hits: [] as Hit[] }; }
         })
       );

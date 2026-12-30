@@ -387,6 +387,14 @@ export default function ReportCenterPage() {
   const [from, setFrom] = useState(iso(new Date()));
   const [to, setTo] = useState(iso(new Date()));
   const [topN, setTopN] = useState("");
+  // Arriving from the global search: ?r=<report id> opens that report ready to run.
+  useEffect(() => {
+    const d = DEFS.find((x) => x.id === new URLSearchParams(window.location.search).get("r"));
+    if (!d) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setGrp(d.group);
+    setId(d.id);
+  }, []);
   const [lines, setLines] = useState<Line[]>([]);
   const [rets, setRets] = useState<Ret[]>([]);
   const [busy, setBusy] = useState(false);
