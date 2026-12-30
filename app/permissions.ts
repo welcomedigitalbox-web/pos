@@ -374,3 +374,13 @@ export function seesCost(profile?: { role?: string; department?: string } | null
     ["admin", "owner", "operation_director"].includes(role)
   );
 }
+
+// Customer phone numbers and addresses: sale, management and finance
+// departments and the system admin. The database function checks the same rule.
+export function seesCustomers(profile?: { role?: string; department?: string } | null) {
+  if (!profile) return false;
+  return (
+    ["sale", "management", "finance"].includes(String(profile.department || "")) ||
+    String(profile.role || "") === "admin"
+  );
+}

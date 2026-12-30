@@ -6,7 +6,7 @@ import { Search } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { useAuth } from "./auth-context";
 import { useLanguage } from "./language-context";
-import { PAGE_OPTIONS, hasPermission, seesCost, type PageKey } from "./permissions";
+import { PAGE_OPTIONS, hasPermission, seesCost, seesCustomers, type PageKey } from "./permissions";
 
 
 // One box for everything: pages, products, POs, transfers, requests, receipts,
@@ -18,7 +18,7 @@ type Group = { label: string; hits: Hit[] };
 type Source = {
   label: string;
   perm: PageKey[];
-  run: (q: string, canCost: boolean) => Promise<Hit[]>;
+  run: (q: string, canCost: boolean, canPii: boolean) => Promise<Hit[]>;
 };
 
 // Characters that would break a PostgREST filter string.
@@ -29,11 +29,11 @@ const SOURCES: Source[] = [
   {
     label: "Reports",
     perm: ["report-center"],
-    run: async (q, canCost) => {
+    run: async (q, canCost, canPii) => {
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
       const { DEFS } = await import("./report-center/defs");
       return DEFS
-        .filter((r) => (!r.cost || canCost) && words.every((w) => (r.title + " " + r.group).toLowerCase().includes(w)))
+        .filter((r) => (!r.cost || canCost) && (!r.pii || canPii) && words.every((w) => (r.title + " " + r.group).toLowerCase().includes(w)))
         .slice(0, 8)
         .map((r) => ({ id: r.id, title: r.title, sub: r.group, href: `/report-center?r=${r.id}` }));
     },
@@ -190,7 +190,7 @@ export default function GlobalSearch() {
       const found = await Promise.all(
         SOURCES.map(async (s) => {
           if (!s.perm.some((k) => hasPermission(profile, k))) return { label: s.label, hits: [] as Hit[] };
-          try { return { label: s.label, hits: await s.run(term, seesCost(profile)) }; }
+          try { return { label: s.label, hits: await s.run(term, seesCost(profile), seesCustomers(profile)) }; }
           catch { return { label: s.label, hits: [] as Hit[] }; }
         })
       );

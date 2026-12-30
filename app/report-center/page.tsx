@@ -6,8 +6,8 @@ import * as XLSX from "xlsx";
 import { supabase } from "@/lib/supabase";
 import { useStore } from "../store-context";
 import { useAuth } from "../auth-context";
-import { hasPermission, seesCost } from "../permissions";
-import { type Line, type Head, type Move, type StockNow, type Batch, type Rec, type Prc, type Mvd, type Rord, type Req, type Hist, type Pay, type Ret, type Agg, type Col, dmy, today, MOVE_KINDS, DEFS } from "./defs";
+import { hasPermission, seesCost, seesCustomers } from "../permissions";
+import { type Cust, type Line, type Head, type Move, type StockNow, type Batch, type Rec, type Prc, type Mvd, type Rord, type Req, type Hist, type Pay, type Ret, type Agg, type Col, dmy, today, MOVE_KINDS, DEFS } from "./defs";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const empty = (a: Line): Agg => ({ a, n: 0, qty: 0, amount: 0, cost: 0, retQty: 0, retAmt: 0, retCost: 0 });
@@ -31,7 +31,8 @@ export default function ReportCenterPage() {
   const { profile } = useAuth();
   const router = useRouter();
   const canCost = seesCost(profile);
-  const defs = DEFS.filter((d) => !d.cost || canCost);
+  const canPii = seesCustomers(profile);
+  const defs = DEFS.filter((d) => (!d.cost || canCost) && (!d.pii || canPii));
 
   const [grp, setGrp] = useState(DEFS[0].group);
   const [id, setId] = useState(DEFS[0].id);
@@ -67,6 +68,7 @@ export default function ReportCenterPage() {
       const shopIds = stores.filter((x) => !x.is_warehouse && x.is_active !== false).map((x) => x.id);
       const args = { p_from: from, p_to: to, p_stores: store === "__shops__" ? shopIds : store ? [store] : null };
       const heads = def.src === "heads" ? await pull<Head>("rpt_sale_heads", args) : [];
+      const cus = def.src === "customers" ? await pull<Cust>("rpt_customers", args) : [];
       const pays = def.src === "payments" ? await pull<Pay>("rpt_payment_lines", args) : [];
       const moves = def.src && MOVE_KINDS.includes(def.src)
         ? await pull<Move>("rpt_move_lines", { ...args, p_kind: def.src }) : [];
@@ -84,6 +86,12 @@ export default function ReportCenterPage() {
         : def.src ? [] : await pull<Line>("rpt_sales_lines", args);
       const r = def.returns || def.src === "returns" ? await pull<Ret>("rpt_return_lines", args) : [];
       setLines([
+        ...cus.map((c): Line => ({
+          sale_id: c.customer_id, sale_ref: "", sale_date: c.last_sale || "", store_id: c.store_id,
+          cashier: c.phone, salesman: c.address, customer: c.name, payment_method: c.tier, channel: c.store_id,
+          sku: null, item: c.name, category: null, qty: Number(c.orders), unit_price: 0, amount: Number(c.amount),
+          cost: null, is_foc: false, extra: [Number(c.stickers_left), Number(c.points_left), Number(c.store_credit)],
+        })),
         ...heads.map((h): Line => ({
           sale_id: h.sale_id, sale_ref: h.sale_ref, sale_date: h.sale_date, store_id: h.store_id,
           cashier: h.cashier, salesman: h.salesman, customer: h.customer, payment_method: null, channel: null,

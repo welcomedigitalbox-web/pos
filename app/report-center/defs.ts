@@ -65,8 +65,9 @@ export type Col = { label: string; right?: boolean; total?: boolean; cost?: bool
 export type Def = {
   id: string; group: string; title: string;
   cost?: boolean; returns?: boolean; top?: boolean;
+  pii?: boolean;                         // customer contact details: sale, management, finance, admin only
   where?: (l: Line) => boolean;
-  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg" | "movedetail" | "reorder" | "request"; // read something other than the sale lines
+  src?: "returns" | "heads" | "payments" | "purchase" | "adjust" | "transfer" | "stock" | "batches" | "history" | "receivable" | "onlinear" | "online" | "pricechg" | "movedetail" | "reorder" | "request" | "customers"; // read something other than the sale lines
   pivot?: { by: "month" | "day" | "store"; val: (l: Line) => number };
   dynCols?: (labels: string[]) => Col[]; // columns that depend on the data (one per store)
   snapshot?: boolean;                    // stock right now, so the dates do not apply
@@ -345,6 +346,38 @@ export const DEFS: Def[] = [
     heading: (l) => `${l.sale_ref}  |  ${dmy(l.sale_date)}  |  ${l.customer || ""}`,
     cols: [C.code, C.desc, C.qty, C.price, C.amount] },
 ];
+
+export type Cust = {
+  customer_id: string; name: string; phone: string | null; address: string | null; tier: string | null; store_id: string;
+  stickers_left: number; points_left: number; store_credit: number; orders: number; amount: number; last_sale: string | null;
+};
+// One printed row per customer. Line fields carry the text: customer = name, cashier = phone,
+// salesman = address, payment_method = tier, channel = store; qty = orders, amount = spent;
+// extra = stickers left, points left, store credit.
+const custName: Col = { label: "Name", get: (g) => g.a.customer || "" };
+const custPhone: Col = { label: "Phone", get: (g) => g.a.cashier || "" };
+const custAddr: Col = { label: "Address", get: (g) => g.a.salesman || "" };
+const custTier: Col = { label: "Tier", get: (g) => g.a.payment_method || "" };
+const custStore: Col = { label: "Store", get: (g) => g.a.channel || "" };
+DEFS.push(
+  { id: "cust-list", group: "Customer", title: "Customer List", src: "customers", pii: true, snapshot: true,
+    sort: (x, y) => (x.a.customer || "").localeCompare(y.a.customer || ""),
+    cols: [custName, custPhone, custAddr, custTier, custStore,
+      { label: "Stickers", right: true, get: (g) => q2(g.x?.[0] || 0) },
+      { label: "Points", right: true, get: (g) => q2(g.x?.[1] || 0) },
+      { label: "Store Credit", right: true, total: true, get: (g) => n0(g.x?.[2] || 0) }] },
+  { id: "cust-sales", group: "Customer", title: "Customer Sales (By Customer)", src: "customers", pii: true,
+    where: (l) => l.qty > 0, sort: (x, y) => y.amount - x.amount,
+    cols: [custName, custPhone, custTier, custStore,
+      { label: "Orders", right: true, total: true, get: (g) => g.qty },
+      { label: "Amount", right: true, total: true, get: (g) => n0(g.amount) },
+      { label: "Last Purchase", get: (g) => (g.a.sale_date ? dmy(g.a.sale_date) : "") }] },
+  { id: "cust-inactive", group: "Customer", title: "Customers Who Did Not Buy", src: "customers", pii: true,
+    where: (l) => l.qty === 0,
+    sort: (x, y) => (x.a.customer || "").localeCompare(y.a.customer || ""),
+    cols: [custName, custPhone, custAddr, custTier, custStore,
+      { label: "Points", right: true, get: (g) => q2(g.x?.[1] || 0) }] },
+);
 
 // Online orders reuse the sale-line reports: same columns, a different source.
 DEFS.push(...DEFS.filter((d) => d.group === "Sales" && !d.src && !d.returns && !d.cost)
