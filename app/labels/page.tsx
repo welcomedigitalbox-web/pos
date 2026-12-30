@@ -47,7 +47,7 @@ const SIZE_KEY = "edu.labelSize";
 
 // Price tags go on an ordinary A4 sheet and are cut out by hand, so they can
 // be small. 194mm is what is left of A4's 210mm after an 8mm margin each side.
-const DEFAULT_PRICE_SIZE = { w: 48, h: 30 };
+const DEFAULT_PRICE_SIZE = { w: 45, h: 25 };
 const PRICE_KEY = "edu.priceTagSize";
 const A4_USABLE_MM = 194;
 
@@ -280,13 +280,15 @@ export default function LabelsPage() {
     ? "size: A4 portrait; margin: 8mm;"
     : `size: ${size.across * size.w}mm ${size.h}mm; margin: 0;`;
   const barcodeWidth = cur.w - 6;
-  const tooNarrow = lines.filter(
+  const tooNarrow = mode === "price" ? [] : lines.filter(
     (l) => l.code && moduleWidthMm(l.code, barcodeWidth) < 0.25
   );
-  const noCode = lines.filter((l) => !l.code);
+  const noCode = mode === "price" ? [] : lines.filter((l) => !l.code);
 
   if (!profile || !hasPermission(profile, "labels")) return null;
 
+  const perPage = Math.max(1, Math.floor(281 / cur.h)) * cur.across;
+  const emptySlots = mode === "price" ? Math.max(1, Math.ceil(total / perPage)) * perPage - total : 0;
   const priceSheet = mode === "price" ? (
     <div
       id="sheet"
@@ -326,18 +328,19 @@ export default function LabelsPage() {
             <div style={{ fontSize: `${Math.min(6, cur.h * 0.2)}mm`, fontWeight: 700, lineHeight: 1 }}>
               {Math.round(l.price).toLocaleString()} MMK
             </div>
-            <div
-              style={{ width: `${barcodeWidth}mm`, height: `${cur.h * 0.28}mm` }}
-              dangerouslySetInnerHTML={{
-                __html: code128Svg(l.code, { widthMm: barcodeWidth, heightMm: cur.h * 0.28 }),
-              }}
-            />
-            <div style={{ fontSize: "2mm", letterSpacing: "0.2mm", textAlign: "center" }}>
-              {l.code}{showSup && sup && sup !== l.code ? ` \u00b7 Sup: ${sup}` : ""}
+            <div style={{ fontSize: "3.2mm", fontWeight: 600, letterSpacing: "0.3mm", textAlign: "center", lineHeight: 1.1 }}>
+              {l.code || l.sku}
             </div>
+            {showSup && sup && sup !== l.code && (
+              <div style={{ fontSize: "2.4mm", textAlign: "center", lineHeight: 1.1 }}>Sup: {sup}</div>
+            )}
           </div>
         );
       })}
+      {Array.from({ length: emptySlots }, (_, n) => (
+        <div key={"e" + n} className="no-print"
+          style={{ width: `${cur.w}mm`, height: `${cur.h}mm`, boxSizing: "border-box", border: "0.2mm dashed #e2e8f0" }} />
+      ))}
     </div>
   ) : null;
 
@@ -372,7 +375,7 @@ export default function LabelsPage() {
         </div>
         {mode === "price" && (
           <p className="text-xs text-slate-500 -mt-2 mb-3">
-            A4 sheet, cut by hand. Each tag: name, price, barcode and supplier code. Choose the size below; the number across is worked out from it.
+            A4 sheet, cut by hand. Each tag: name, price, code and supplier code (written as text, no barcode). {perPage} tags fill one A4 page. Choose the size below; the number across is worked out from it.
           </p>
         )}
 
@@ -634,7 +637,12 @@ export default function LabelsPage() {
         ))}
       </div>
       )}
-      {priceSheet}
+      {priceSheet && (
+        <div className="bg-white border border-slate-300 shadow-sm mx-auto"
+          style={{ width: `${cur.across * cur.w + 16}mm`, padding: "8mm" }}>
+          {priceSheet}
+        </div>
+      )}
 
       {toast && (
         <div className="no-print fixed bottom-6 left-1/2 -translate-x-1/2 bg-slate-900 text-white px-5 py-2.5 rounded-lg text-sm z-50">
