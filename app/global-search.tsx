@@ -7,7 +7,7 @@ import { supabase } from "@/lib/supabase";
 import { useAuth } from "./auth-context";
 import { useLanguage } from "./language-context";
 import { PAGE_OPTIONS, hasPermission, seesCost, type PageKey } from "./permissions";
-import { REPORT_CATALOG } from "./report-catalog";
+
 
 // One box for everything: pages, products, POs, transfers, requests, receipts,
 // customers, suppliers. Each kind is searched only when the person may open
@@ -31,7 +31,8 @@ const SOURCES: Source[] = [
     perm: ["report-center"],
     run: async (q, canCost) => {
       const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-      return REPORT_CATALOG
+      const { DEFS } = await import("./report-center/defs");
+      return DEFS
         .filter((r) => (!r.cost || canCost) && words.every((w) => (r.title + " " + r.group).toLowerCase().includes(w)))
         .slice(0, 8)
         .map((r) => ({ id: r.id, title: r.title, sub: r.group, href: `/report-center?r=${r.id}` }));
