@@ -325,13 +325,14 @@ export default function LabelsPage() {
               display: "flex",
               flexDirection: "column",
               alignItems: "center",
-              justifyContent: "space-between",
+              justifyContent: "center",
+              gap: "0.8mm",
               breakInside: "avoid",
             }}
           >
             {showName && (
               <div style={{
-                fontSize: "2.4mm", lineHeight: 1.15, textAlign: "center",
+                fontSize: "2.4mm", lineHeight: 1.1, textAlign: "center",
                 maxHeight: `${cur.h * 0.3}mm`, overflow: "hidden",
               }}>
                 {l.name}
@@ -341,7 +342,7 @@ export default function LabelsPage() {
               {Math.round(l.price).toLocaleString()} MMK
             </div>
             <div style={{
-              textAlign: "center", lineHeight: 1.15, fontWeight: 600, letterSpacing: "0.3mm",
+              textAlign: "center", lineHeight: 1.05, fontWeight: 600, letterSpacing: "0.3mm",
               fontSize: (l.picks ?? defaultPicks(l)).length > 1 ? "2.8mm" : "3.2mm",
             }}>
               {(l.picks ?? defaultPicks(l)).map((c) => <div key={c}>{c}</div>)}
