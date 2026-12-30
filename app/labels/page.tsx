@@ -50,6 +50,7 @@ const SIZE_KEY = "edu.labelSize";
 const DEFAULT_PRICE_SIZE = { w: 45, h: 25 };
 const PRICE_KEY = "edu.priceTagSize";
 const A4_USABLE_MM = 194;
+const A4_USABLE_H = 281;
 
 export default function LabelsPage() {
   const { profile } = useAuth();
@@ -273,8 +274,13 @@ export default function LabelsPage() {
 
   const total = stickers.length;
   // What is on screen and what goes to the printer: the roll, or A4.
+  // Price tags: the size typed is a target. How many fit across and down is
+  // worked out, then the tags are stretched a hair so the grid meets both
+  // edges of the printable area instead of leaving a strip on the right.
+  const pAcross = Math.max(1, Math.floor(A4_USABLE_MM / Math.max(1, psize.w)));
+  const pRows = Math.max(1, Math.floor(A4_USABLE_H / Math.max(1, psize.h)));
   const cur = mode === "price"
-    ? { w: psize.w, h: psize.h, across: Math.max(1, Math.floor(A4_USABLE_MM / Math.max(1, psize.w))) }
+    ? { w: (A4_USABLE_MM - 0.2) / pAcross, h: (A4_USABLE_H - 0.5) / pRows, across: pAcross }
     : size;
   const pageRule = mode === "price"
     ? "size: A4 portrait; margin: 8mm;"
@@ -375,7 +381,7 @@ export default function LabelsPage() {
         </div>
         {mode === "price" && (
           <p className="text-xs text-slate-500 -mt-2 mb-3">
-            A4 sheet, cut by hand. Each tag: name, price, code and supplier code (written as text, no barcode). {perPage} tags fill one A4 page. Choose the size below; the number across is worked out from it.
+            A4 sheet, cut by hand. Each tag: name, price, code and supplier code (written as text, no barcode). {perPage} tags fill one A4 page, each {cur.w.toFixed(1)} x {cur.h.toFixed(1)} mm (stretched a little so the sheet fits edge to edge). Choose the size below; the number across is worked out from it.
           </p>
         )}
 
@@ -383,13 +389,13 @@ export default function LabelsPage() {
           <div className="flex flex-wrap items-end gap-3">
             <div>
               <label className="text-xs text-slate-500">{t("labels_w")}</label>
-              <input type="number" step="0.5" value={cur.w}
+              <input type="number" step="0.5" value={mode === "price" ? psize.w : size.w}
                 onChange={(e) => setDim("w", Number(e.target.value))}
                 className="block w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-sm mt-1" />
             </div>
             <div>
               <label className="text-xs text-slate-500">{t("labels_h")}</label>
-              <input type="number" step="0.5" value={cur.h}
+              <input type="number" step="0.5" value={mode === "price" ? psize.h : size.h}
                 onChange={(e) => setDim("h", Number(e.target.value))}
                 className="block w-20 border border-slate-200 rounded-lg px-2 py-1.5 text-sm mt-1" />
             </div>
