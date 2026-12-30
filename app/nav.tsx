@@ -13,6 +13,7 @@ import { useLanguage } from "./language-context";
 import { supabase } from "@/lib/supabase";
 import { PAGE_OPTIONS, GROUP_LABELS, PageGroup, hasPermission } from "./permissions";
 import { APP_URL, canAccess, type AppKey } from "@/lib/apps";
+import GlobalSearch from "./global-search";
 
 type DeptKey = PageGroup | "admin";
 
@@ -377,6 +378,7 @@ export default function Nav() {
                 <span className="inline-flex flex-col leading-tight"><span className="inline-flex items-center gap-1.5"><span className="bg-blue-600 text-white px-2 py-0.5 rounded font-bold tracking-wide">EBH</span><span className="text-blue-600 font-bold">Business</span></span><span className="text-[10px] font-normal text-slate-400 mt-0.5">Developed By Thukha</span></span>
               </Link>
             </div>
+            <GlobalSearch />
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {showStoreSelector &&
                 (isStoreLocked ? (

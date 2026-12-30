@@ -101,6 +101,16 @@ export default function HistoryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeId, period, customFrom, customTo, storeFilter]);
 
+  // Opened from the global search: /history?sale=<id> shows that receipt.
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get("sale");
+    if (!id) return;
+    supabase.from("sales").select("*").eq("id", id).maybeSingle().then(({ data }) => {
+      if (data) reprint(data as SaleRow);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Hooks must run on every render, so the guard is applied just before the JSX.
   const pageBlocked = !profile || !hasPermission(profile, "history");
 
