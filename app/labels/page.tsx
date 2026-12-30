@@ -36,6 +36,7 @@ type Line = {
   code: string;          // what the barcode will carry
   codeKind: string;      // where that code came from
   qty: number;
+  picks?: string[];      // price tags: which of the product's codes to print
 };
 
 // The roll the department buys today, as far as a photograph shows: three
@@ -76,7 +77,7 @@ export default function LabelsPage() {
   // Two jobs on one page: stickers on the roll, and price tags on A4.
   const [mode, setMode] = useState<"barcode" | "price">("barcode");
   const [psize, setPsize] = useState(DEFAULT_PRICE_SIZE);
-  const [showSup, setShowSup] = useState(true);
+
 
   useEffect(() => {
     try {
@@ -305,7 +306,6 @@ export default function LabelsPage() {
       }}
     >
       {stickers.map((l, n) => {
-        const sup = codesFor(l.product_id, l.variant_id, l.sku).find((c) => c.kind === "supplier")?.barcode;
         return (
           <div
             key={n}
@@ -334,12 +334,12 @@ export default function LabelsPage() {
             <div style={{ fontSize: `${Math.min(6, cur.h * 0.2)}mm`, fontWeight: 700, lineHeight: 1 }}>
               {Math.round(l.price).toLocaleString()} MMK
             </div>
-            <div style={{ fontSize: "3.2mm", fontWeight: 600, letterSpacing: "0.3mm", textAlign: "center", lineHeight: 1.1 }}>
-              {l.code || l.sku}
+            <div style={{
+              textAlign: "center", lineHeight: 1.15, fontWeight: 600, letterSpacing: "0.3mm",
+              fontSize: (l.picks?.length ?? 1) > 1 ? "2.8mm" : "3.2mm",
+            }}>
+              {(l.picks && l.picks.length ? l.picks : [l.code || l.sku || ""]).map((c) => <div key={c}>{c}</div>)}
             </div>
-            {showSup && sup && sup !== l.code && (
-              <div style={{ fontSize: "2.4mm", textAlign: "center", lineHeight: 1.1 }}>Sup: {sup}</div>
-            )}
           </div>
         );
       })}
@@ -428,12 +428,7 @@ export default function LabelsPage() {
                 {t("labels_showPrice")}
               </label>
             )}
-            {mode === "price" && (
-              <label className="flex items-center gap-1.5 text-sm pb-2">
-                <input type="checkbox" checked={showSup} onChange={(e) => setShowSup(e.target.checked)} />
-                Supplier code
-              </label>
-            )}
+
           </div>
 
           <div className="mt-3">
@@ -471,7 +466,27 @@ export default function LabelsPage() {
               <tbody>
                 {lines.map((l) => (
                   <tr key={l.key} className="border-t border-slate-100">
-                    <td className="px-3 py-2">{l.name}</td>
+                    <td className="px-3 py-2">
+                      {l.name}
+                      {mode === "price" && (
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
+                          {codesFor(l.product_id, l.variant_id, l.sku).map((c) => {
+                            const base = l.picks ?? [l.code];
+                            const on = base.includes(c.barcode);
+                            return (
+                              <label key={c.barcode} className="flex items-center gap-1.5 text-xs text-slate-600">
+                                <input type="checkbox" checked={on}
+                                  onChange={() => setLines((rows) => rows.map((r) => r.key === l.key
+                                    ? { ...r, picks: on ? base.filter((x) => x !== c.barcode) : [...base, c.barcode] }
+                                    : r))} />
+                                <span className="font-mono">{c.barcode}</span>
+                                <span className="text-slate-400">{t(`labels_kind_${c.kind}` as never)}</span>
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </td>
                     <td className="px-3 py-2">
                       {adding === l.key ? (
                         <div className="flex items-center gap-1.5">
