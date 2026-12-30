@@ -155,6 +155,12 @@ export default function LabelsPage() {
     return list;
   }
 
+  // Price tags print every code the till can find (SKU + supplier code) unless you untick one.
+  function defaultPicks(l: Line) {
+    const all = codesFor(l.product_id, l.variant_id, l.sku).filter((c) => c.kind !== "internal").map((c) => c.barcode);
+    return all.length ? all : [l.code];
+  }
+
   function codeFor(i: SellableItem) {
     const list = codesFor(i.product_id, i.variant_id, i.sku);
     return list.length ? { code: list[0].barcode, kind: list[0].kind } : { code: "", kind: "none" };
@@ -312,7 +318,7 @@ export default function LabelsPage() {
             style={{
               width: `${cur.w}mm`,
               height: `${cur.h}mm`,
-              padding: "1.2mm 1.5mm",
+              padding: "2.2mm 3.5mm",
               boxSizing: "border-box",
               overflow: "hidden",
               border: "0.2mm dashed #999",
@@ -336,9 +342,9 @@ export default function LabelsPage() {
             </div>
             <div style={{
               textAlign: "center", lineHeight: 1.15, fontWeight: 600, letterSpacing: "0.3mm",
-              fontSize: (l.picks?.length ?? 1) > 1 ? "2.8mm" : "3.2mm",
+              fontSize: (l.picks ?? defaultPicks(l)).length > 1 ? "2.8mm" : "3.2mm",
             }}>
-              {(l.picks && l.picks.length ? l.picks : [l.code || l.sku || ""]).map((c) => <div key={c}>{c}</div>)}
+              {(l.picks ?? defaultPicks(l)).map((c) => <div key={c}>{c}</div>)}
             </div>
           </div>
         );
@@ -471,7 +477,7 @@ export default function LabelsPage() {
                       {mode === "price" && (
                         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                           {codesFor(l.product_id, l.variant_id, l.sku).map((c) => {
-                            const base = l.picks ?? [l.code];
+                            const base = l.picks ?? defaultPicks(l);
                             const on = base.includes(c.barcode);
                             return (
                               <label key={c.barcode} className="flex items-center gap-1.5 text-xs text-slate-600">
