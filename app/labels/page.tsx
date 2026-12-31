@@ -320,35 +320,43 @@ export default function LabelsPage() {
             style={{
               width: `${cur.w}mm`,
               height: `${cur.h}mm`,
-              padding: "2.2mm 3.5mm",
+              padding: "2mm 3mm 2mm 3mm",
               boxSizing: "border-box",
               overflow: "hidden",
               border: "0.2mm dashed #999",
               display: "flex",
               flexDirection: "column",
-              alignItems: "center",
-              justifyContent: "center",
-              gap: "0.8mm",
+              alignItems: "stretch",
+              justifyContent: "space-between",
               breakInside: "avoid",
+              color: "#000",
+              background: "#fff",
             }}
           >
-            {showName && (
-              <div style={{
-                fontFamily: NAME_FONT, fontWeight: 600,
-                fontSize: "2.4mm", lineHeight: 1.5, textAlign: "center",
-                maxHeight: `${cur.h * 0.36}mm`, overflow: "hidden",
-              }}>
-                {l.name}
-              </div>
-            )}
-            <div style={{ fontSize: `${Math.min(6, cur.h * 0.2)}mm`, fontWeight: 700, lineHeight: 1 }}>
-              {Math.round(l.price).toLocaleString()} MMK
+            <div style={{ borderTop: "0.45mm solid #000", paddingTop: "1mm" }}>
+              {showName && (
+                <div style={{
+                  fontFamily: NAME_FONT, fontWeight: 600,
+                  fontSize: `${Math.min(3.4, Math.max(2.4, cur.w * 0.06))}mm`, lineHeight: 1.45, textAlign: "left",
+                  maxHeight: `${cur.h * 0.4}mm`, overflow: "hidden",
+                }}>
+                  {l.name}
+                </div>
+              )}
             </div>
-            <div style={{
-              textAlign: "center", lineHeight: 1.05, fontWeight: 600, letterSpacing: "0.3mm",
-              fontSize: (l.picks ?? defaultPicks(l)).length > 1 ? "2.8mm" : "3.2mm",
-            }}>
-              {(l.picks ?? defaultPicks(l)).map((c) => <div key={c}>{c}</div>)}
+            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "1.5mm" }}>
+              <div style={{
+                fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap",
+                fontSize: `${Math.min(cur.h * 0.3, cur.w * 0.14, 9)}mm`,
+              }}>
+                {Math.round(l.price).toLocaleString()} Ks
+              </div>
+              <div style={{
+                textAlign: "right", lineHeight: 1.1, fontWeight: 500,
+                fontSize: "2.4mm", letterSpacing: "0.1mm", color: "#222",
+              }}>
+                {(l.picks ?? defaultPicks(l)).map((c, i) => <div key={c}>{i === 0 ? "SKU: " : ""}{c}</div>)}
+              </div>
             </div>
           </div>
         );
