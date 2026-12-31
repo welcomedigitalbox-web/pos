@@ -1142,7 +1142,7 @@ export default function POSPage() {
               <button
                 key={productId}
                 onClick={() => handleProductClick(productId)}
-                className={`text-left bg-white border border-slate-200 rounded-xl p-3 hover:shadow-md hover:-translate-y-0.5 transition ${
+                className={`group relative text-left bg-white border border-slate-200 rounded-xl p-3 hover:shadow-md hover:-translate-y-0.5 hover:z-20 transition ${
                   totalStock <= 5 ? "border-red-300" : ""
                 }`}
               >
@@ -1160,6 +1160,24 @@ export default function POSPage() {
                 <div className={`text-xs mt-1 ${totalStock <= 5 ? "text-red-600" : "text-slate-500"}`}>
                   {t("pos_stock")}: {totalStock}
                 </div>
+                <span className="pointer-events-none absolute left-2 top-full z-30 mt-1 hidden w-max max-w-[16rem] rounded-lg bg-slate-900 px-3 py-2 text-xs text-white shadow-lg group-hover:block">
+                  {g.items.slice(0, 5).map((i) => {
+                    const sku = (i.sku || "").trim();
+                    const others = Array.from(new Set(
+                      (i.codes || "").split(/\s+/).map((c) => c.trim()).filter((c) => c && c !== sku)
+                    )).slice(0, 4);
+                    return (
+                      <span key={i.key} className="block py-0.5">
+                        {hasVariants && <span className="block text-slate-300">{i.display_name}</span>}
+                        <span className="block">SKU: <span className="font-semibold">{sku || "-"}</span></span>
+                        {others.length > 0 && (
+                          <span className="block text-slate-300">Codes: {others.join(", ")}</span>
+                        )}
+                      </span>
+                    );
+                  })}
+                  {g.items.length > 5 && <span className="block text-slate-400">+{g.items.length - 5} more</span>}
+                </span>
               </button>
             );
           })}
