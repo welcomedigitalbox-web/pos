@@ -345,8 +345,13 @@ export default function LabelsPage() {
               {showName && (
                 <div style={{
                   fontFamily: PRICE_FONT, fontWeight: 600,
-                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`, lineHeight: 1.6, textAlign: "left",
-                  maxHeight: `${cur.h * 0.46}mm`, overflow: "hidden",
+                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`,
+                  // Fixed line height and a fixed two-line box: Latin and Burmese lines
+                  // differ in natural height, which used to push the rule and the price
+                  // to a different place on every tag.
+                  lineHeight: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08)) * 1.6}mm`,
+                  height: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08)) * 1.6 * 2}mm`,
+                  textAlign: "left", overflow: "hidden",
                 }}>
                   {l.name.split(MM_RUN).map((part, i) =>
                     i % 2 === 1
