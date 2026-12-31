@@ -336,7 +336,7 @@ export default function LabelsPage() {
               fontFamily: PRICE_FONT,
             }}
           >
-            <div style={{ borderTop: "0.15mm solid #000", paddingTop: "1.2mm" }}>
+            <div>
               {showName && (
                 <div style={{
                   fontFamily: PRICE_FONT, fontWeight: 600,
@@ -347,6 +347,7 @@ export default function LabelsPage() {
                 </div>
               )}
             </div>
+            <div style={{ borderTop: "0.15mm solid #000", marginTop: "1.2mm" }} />
             <div style={{
               marginTop: "1.2mm", fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap",
               fontSize: `${Math.min(cur.h * 0.26, cur.w * 0.14, 9)}mm`,
