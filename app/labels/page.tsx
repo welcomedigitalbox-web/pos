@@ -54,7 +54,12 @@ const A4_USABLE_MM = 194;
 const A4_USABLE_H = 281;
 // Same Burmese-safe stack the receipt uses, so stacked marks print whole.
 // Price tags: Arial or Helvetica for Latin text; Burmese falls back to the stack above.
+// Burmese stretches of a name use the Burmese-safe font so stacked marks keep their shape;
+// Latin letters and digits stay in Arial.
+const MM_RUN = /([\u1000-\u109F\uAA60-\uAA7F\uA9E0-\uA9FF\u200B-\u200D]+)/;
 const PRICE_FONT = 'Arial, Helvetica, var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif';
+// Burmese on price tags: Pyidaungsu (the official font) if this PC has it, else Myanmar Text (built into Windows).
+const MM_PRICE_FONT = '"Pyidaungsu", "Myanmar Text", var(--font-mm), "Noto Sans Myanmar", sans-serif';
 const NAME_FONT = 'var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", Arial, sans-serif';
 
 export default function LabelsPage() {
@@ -340,10 +345,14 @@ export default function LabelsPage() {
               {showName && (
                 <div style={{
                   fontFamily: PRICE_FONT, fontWeight: 600,
-                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`, lineHeight: 1.3, textAlign: "left",
-                  maxHeight: `${cur.h * 0.42}mm`, overflow: "hidden",
+                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`, lineHeight: 1.6, textAlign: "left",
+                  maxHeight: `${cur.h * 0.46}mm`, overflow: "hidden",
                 }}>
-                  {l.name}
+                  {l.name.split(MM_RUN).map((part, i) =>
+                    i % 2 === 1
+                      ? <span key={i} style={{ fontFamily: MM_PRICE_FONT }}>{part}</span>
+                      : part
+                  )}
                 </div>
               )}
             </div>
