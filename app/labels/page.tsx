@@ -53,6 +53,8 @@ const PRICE_KEY = "edu.priceTagSize";
 const A4_USABLE_MM = 194;
 const A4_USABLE_H = 281;
 // Same Burmese-safe stack the receipt uses, so stacked marks print whole.
+// Price tags: Arial or Helvetica for Latin text; Burmese falls back to the stack above.
+const PRICE_FONT = 'Arial, Helvetica, var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", sans-serif';
 const NAME_FONT = 'var(--font-mm), "Pyidaungsu", "Myanmar Text", "Noto Sans Myanmar", Arial, sans-serif';
 
 export default function LabelsPage() {
@@ -320,43 +322,43 @@ export default function LabelsPage() {
             style={{
               width: `${cur.w}mm`,
               height: `${cur.h}mm`,
-              padding: "2mm 3mm 2mm 3mm",
+              padding: "3mm",
               boxSizing: "border-box",
               overflow: "hidden",
               border: "0.2mm dashed #999",
               display: "flex",
               flexDirection: "column",
               alignItems: "stretch",
-              justifyContent: "space-between",
+              justifyContent: "flex-start",
               breakInside: "avoid",
               color: "#000",
               background: "#fff",
+              fontFamily: PRICE_FONT,
             }}
           >
-            <div style={{ borderTop: "0.45mm solid #000", paddingTop: "1mm" }}>
+            <div style={{ borderTop: "0.15mm solid #000", paddingTop: "1.2mm" }}>
               {showName && (
                 <div style={{
-                  fontFamily: NAME_FONT, fontWeight: 600,
-                  fontSize: `${Math.min(3.4, Math.max(2.4, cur.w * 0.06))}mm`, lineHeight: 1.45, textAlign: "left",
-                  maxHeight: `${cur.h * 0.4}mm`, overflow: "hidden",
+                  fontFamily: PRICE_FONT, fontWeight: 600,
+                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`, lineHeight: 1.3, textAlign: "left",
+                  maxHeight: `${cur.h * 0.42}mm`, overflow: "hidden",
                 }}>
                   {l.name}
                 </div>
               )}
             </div>
-            <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "1.5mm" }}>
-              <div style={{
-                fontWeight: 800, lineHeight: 1, whiteSpace: "nowrap",
-                fontSize: `${Math.min(cur.h * 0.3, cur.w * 0.14, 9)}mm`,
-              }}>
-                {Math.round(l.price).toLocaleString()} Ks
-              </div>
-              <div style={{
-                textAlign: "right", lineHeight: 1.1, fontWeight: 500,
-                fontSize: "2.4mm", letterSpacing: "0.1mm", color: "#222",
-              }}>
-                {(l.picks ?? defaultPicks(l)).map((c, i) => <div key={c}>{i === 0 ? "SKU: " : ""}{c}</div>)}
-              </div>
+            <div style={{
+              marginTop: "1.2mm", fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap",
+              fontSize: `${Math.min(cur.h * 0.26, cur.w * 0.14, 9)}mm`,
+            }}>
+              {Math.round(l.price).toLocaleString()} Ks
+            </div>
+            <div style={{
+              marginTop: "auto", textAlign: "right", whiteSpace: "nowrap", overflow: "hidden",
+              textOverflow: "ellipsis", lineHeight: 1.1, fontWeight: 400,
+              fontSize: "2.2mm", letterSpacing: "0.1mm", color: "#222",
+            }}>
+              SKU: {(l.picks ?? defaultPicks(l)).join(" / ")}
             </div>
           </div>
         );
