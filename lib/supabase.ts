@@ -125,6 +125,7 @@ export type StoreRow = {
   supply_warehouse_id: string | null;
   allow_credit_sale: boolean | null;
   allow_cod: boolean | null;
+  allow_negative_stock?: boolean | null;
   created_at: string;
 };
 

@@ -139,6 +139,17 @@ export default function AdminStoresPage() {
     await refreshStores();
   }
 
+  async function setNegativeStock(storeId: string, on: boolean) {
+    const { error } = await supabase
+      .from("stores")
+      .update({ allow_negative_stock: on })
+      .eq("id", storeId);
+    if (error) return showToast(error.message);
+    showToast(on ? "Negative stock ON" : "Negative stock OFF");
+    await load();
+    await refreshStores();
+  }
+
   function openNew(asWarehouse: boolean) {
     setEditingId(null);
     setId("");
@@ -171,12 +182,13 @@ export default function AdminStoresPage() {
             <th className="text-left px-4 py-2">{t("customers_name")}</th>
             <th className="text-left px-4 py-2">{t("admin_storeRegion")}</th>
             {!isWh && <th className="text-left px-4 py-2">{t("admin_supplyWarehouse")}</th>}
+            {!isWh && <th className="text-left px-4 py-2">Sell below zero</th>}
             <th className="text-left px-4 py-2">{t("admin_active")}</th>
             <th className="text-left px-4 py-2"></th>
           </tr>
         </thead>
         <tbody>
-          {loading && <tr><td colSpan={6} className="text-center text-slate-400 py-8">...</td></tr>}
+          {loading && <tr><td colSpan={7} className="text-center text-slate-400 py-8">...</td></tr>}
           {!loading && list.map((s) => (
             <tr key={s.id} className={`border-t border-slate-100 ${!s.is_active ? "opacity-50 bg-slate-50" : ""}`}>
               <td className="px-4 py-2 font-mono text-xs">{s.id}</td>
@@ -194,6 +206,18 @@ export default function AdminStoresPage() {
                       <option key={w.id} value={w.id}>🏭 {w.name}</option>
                     ))}
                   </select>
+                </td>
+              )}
+              {!isWh && (
+                <td className="px-4 py-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!s.allow_negative_stock}
+                      onChange={(e) => setNegativeStock(s.id, e.target.checked)}
+                    />
+                    <span className="text-xs text-slate-500">{s.allow_negative_stock ? "On" : "Off"}</span>
+                  </label>
                 </td>
               )}
               <td className="px-4 py-2">{s.is_active ? "🟢" : "⚪"}</td>
@@ -215,7 +239,7 @@ export default function AdminStoresPage() {
             </tr>
           ))}
           {!loading && list.length === 0 && (
-            <tr><td colSpan={6} className="text-center text-slate-400 py-8">-</td></tr>
+            <tr><td colSpan={7} className="text-center text-slate-400 py-8">-</td></tr>
           )}
         </tbody>
       </table>
