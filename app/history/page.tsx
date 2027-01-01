@@ -206,6 +206,7 @@ export default function HistoryPage() {
         saleRef: sale.sale_ref || sale.id.slice(0, 8).toUpperCase(),
         createdAt: sale.created_at,
         items: ((items as any[]) || []).map((i) => ({
+          unit: (i as any).uom_name ?? null,
           name: (i as any).is_free_gift ? `${i.product_name} (FOC)` : i.product_name,
           qty: Number(i.qty),
           price: (i as any).is_free_gift ? 0 : Number(i.unit_price),
@@ -218,13 +219,20 @@ export default function HistoryPage() {
         lineDiscount: ((items as any[]) || []).reduce(
           (n: number, i: any) => n + Number(i.line_discount || 0), 0),
         discountLabel:
-          full.discount_type === "percent" ? `${full.discount_value}%` : "",
+          full.discount_type === "percent"
+            ? `${full.discount_value}%`
+            : Number(full.discount_amount || 0).toLocaleString(),
         discountAmount: Number(full.discount_amount || 0),
         vatPercent: Number(full.vat_percent || 0),
         vatAmount: Number(full.vat_amount || 0),
         roundingAdjustment: Number(full.rounding_adjustment || 0),
         grandTotal: Number(full.total || 0),
-        paymentMethod: full.payment_method || "",
+        // Same wording as the slip printed at the till: the method's name,
+        // not its code, and "Split" when more than one was used.
+        paymentMethod:
+          ((payLines as unknown[]) || []).length > 1
+            ? "Split"
+            : methodName.get(full.payment_method) || full.payment_method || "",
         paymentLines: ((payLines as { method_code: string; amount: number }[]) || []).map(
           (p) => ({
             method: methodName.get(p.method_code) || p.method_code,

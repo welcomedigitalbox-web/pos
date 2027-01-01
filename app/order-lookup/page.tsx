@@ -252,6 +252,14 @@ export default function OrderLookupPage() {
         .maybeSingle();
 
       const o = selected as any;
+      const [{ data: payLines }, { data: methods }] = await Promise.all([
+        supabase.from("sale_payment_lines").select("method_code, amount")
+          .eq("sale_id", selected.id).order("sort_order"),
+        supabase.from("pay_methods_v").select("code,name"),
+      ]);
+      const methodName = new Map(
+        ((methods as { code: string; name: string }[]) || []).map((m) => [m.code, m.name])
+      );
       // The till's slip names the promotion; a reprint reads the names
       // back from the ids saved on the lines.
       const promoIds = Array.from(
@@ -274,6 +282,7 @@ export default function OrderLookupPage() {
         saleRef: selected.sale_ref || selected.id.slice(0, 8).toUpperCase(),
         createdAt: selected.created_at,
         items: items.map((i) => ({
+          unit: (i as any).uom_name ?? null,
           name: (i as any).is_free_gift ? `${i.product_name} (FOC)` : i.product_name,
           qty: Number(i.qty),
           price: (i as any).is_free_gift ? 0 : Number(i.unit_price),
@@ -287,12 +296,22 @@ export default function OrderLookupPage() {
         promoLabel,
         lineDiscount: items.reduce(
           (n: number, i: any) => n + Number((i as any).line_discount || 0), 0),
-        discountLabel: o.discount_type === "percent" ? `${o.discount_value}%` : "",
+        discountLabel:
+          o.discount_type === "percent"
+            ? `${o.discount_value}%`
+            : Number(o.discount_amount || 0).toLocaleString(),
         discountAmount: Number(o.discount_amount || 0),
         vatPercent: Number(o.vat_percent || 0),
         vatAmount: Number(o.vat_amount || 0),
+        roundingAdjustment: Number(o.rounding_adjustment || 0),
         grandTotal: Number(o.total || 0),
-        paymentMethod: o.payment_method || "",
+        paymentMethod:
+          ((payLines as unknown[]) || []).length > 1
+            ? "Split"
+            : methodName.get(o.payment_method) || o.payment_method || "",
+        paymentLines: ((payLines as { method_code: string; amount: number }[]) || []).map(
+          (p) => ({ method: methodName.get(p.method_code) || p.method_code, amount: Number(p.amount) })
+        ),
         amountReceived: Number(o.amount_received || 0),
         change: Number(o.change_amount || 0),
         advancePayment: Number(o.advance_payment || 0),
