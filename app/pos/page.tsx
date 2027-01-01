@@ -94,6 +94,11 @@ function fmt(n: number) {
 
 export default function POSPage() {
   const { storeId, stores } = useStore();
+  // A shop the owner has switched to "allow negative stock" may sell what the
+  // system does not yet show on the shelf. The database makes the same check
+  // at checkout, so this only stops the till from refusing first.
+  const allowNeg = !!(stores.find((s) => s.id === storeId) as { allow_negative_stock?: boolean } | undefined)
+    ?.allow_negative_stock;
   const { t } = useLanguage();
   const { profile } = useAuth();
   const router = useRouter();
@@ -594,9 +599,9 @@ export default function POSPage() {
   }
 
   function addToCart(item: SellableItem) {
-    if (item.stock_qty <= 0)
+    if (!allowNeg && item.stock_qty <= 0)
       return showToast(t("pos_outOfStock"));
-    if (cartQtyForItem(item.key) >= item.stock_qty) return showToast(t("pos_notEnoughStock"));
+    if (!allowNeg && cartQtyForItem(item.key) >= item.stock_qty) return showToast(t("pos_notEnoughStock"));
 
     setCart((prev) => {
       const existing = prev.find((c) => c.key === item.key);
@@ -624,7 +629,7 @@ export default function POSPage() {
     setCart((prev) => {
       const line = prev.find((c) => c.key === key);
       if (!line) return prev;
-      if (delta > 0 && line.qty >= line.stock_qty) {
+      if (!allowNeg && delta > 0 && line.qty >= line.stock_qty) {
         showToast(t("pos_notEnoughStock"));
         return prev;
       }
@@ -923,7 +928,7 @@ export default function POSPage() {
     if (!splitting && !creditSale && isCashMethod && amountReceivedNum < grandTotal) {
       return showToast(t("pos_amountInsufficient"));
     }
-    const short = cart.filter((c) => c.qty * (c.factor ?? 1) > c.stock_qty);
+    const short = allowNeg ? [] : cart.filter((c) => c.qty * (c.factor ?? 1) > c.stock_qty);
     if (short.length > 0) {
       return showToast("Not enough stock: " + short.map((c) => c.name).join(", "));
     }
@@ -1849,7 +1854,7 @@ export default function POSPage() {
 
             <div className="space-y-2 max-h-72 overflow-y-auto">
               {(productGroups.get(variantPickerProductId)?.items || []).map((v) => {
-                const soldOut = v.stock_qty <= 0;
+                const soldOut = !allowNeg && v.stock_qty <= 0;
                 return (
                   <button
                     key={v.key}
