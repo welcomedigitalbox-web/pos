@@ -78,8 +78,18 @@ const COLS = "1fr 30px 66px 78px";
 export default function Receipt({ data }: { data: ReceiptData | null }) {
   if (!data) return null;
 
-  const d = new Date(data.createdAt);
-  const date = d.getDate() + "/" + (d.getMonth() + 1) + "/" + d.getFullYear();
+  // Always Yangon time, whatever timezone the till's computer is set to.
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Yangon",
+    day: "numeric",
+    month: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date(data.createdAt));
+  const pick = (t: string) => parts.find((x) => x.type === t)?.value || "";
+  const date = pick("day") + "/" + pick("month") + "/" + pick("year") + " " + pick("hour") + ":" + pick("minute");
 
   return (
     <div id="receipt-print" style={{ fontSize: 13, lineHeight: 1.5 }}>
