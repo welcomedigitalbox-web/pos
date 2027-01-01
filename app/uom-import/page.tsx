@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
+import { supabase, fetchAllProducts } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
 import { useAuth } from "../auth-context";
 import { hasPermission } from "../permissions";
@@ -52,8 +52,10 @@ export default function UomImportPage() {
     const sheet = wb.Sheets["Units"] || wb.Sheets[wb.SheetNames[0]];
     const raw = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, { defval: "" });
 
-    const { data: prods } = await supabase.from("products").select("sku, name");
-    const known = new Map(((prods as { sku: string | null; name: string }[]) || [])
+    // One request returns at most 1,000 rows; products past that were being
+    // reported as unknown SKUs.
+    const prods = await fetchAllProducts<{ sku: string | null; name: string }>("sku, name");
+    const known = new Map((prods || [])
       .filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p.name]));
 
     const seen = new Set<string>();
@@ -99,12 +101,19 @@ export default function UomImportPage() {
     if (good.length === 0) return setMsg("Nothing to import");
     setBusy(true);
 
-    const { data: prods } = await supabase.from("products").select("id, sku");
-    const idOf = new Map(((prods as { id: string; sku: string | null }[]) || [])
+    const prods = await fetchAllProducts<{ id: string; sku: string | null }>("id, sku");
+    const idOf = new Map((prods || [])
       .filter((p) => p.sku).map((p) => [String(p.sku).trim().toLowerCase(), p.id]));
 
-    const { data: existing } = await supabase.from("product_uoms").select("id, product_id, code");
-    const have = new Map(((existing as { id: string; product_id: string; code: string }[]) || [])
+    const existing: { id: string; product_id: string; code: string }[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data } = await supabase.from("product_uoms").select("id, product_id, code")
+        .order("id").range(from, from + 999);
+      const page = (data as { id: string; product_id: string; code: string }[]) || [];
+      existing.push(...page);
+      if (page.length < 1000) break;
+    }
+    const have = new Map(existing
       .map((u) => [`${u.product_id}|${u.code.toLowerCase()}`, u.id]));
 
     let ok = 0, bad = 0;
