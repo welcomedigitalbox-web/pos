@@ -1064,6 +1064,7 @@ export default function POSPage() {
         note: note.trim(),
         customerName: selectedCustomer?.name || customerSearch.trim() || "",
         cashierEmail: profile?.email || "",
+        saleRepName: salesReps.find((r) => r.id === saleRepId)?.name || "",
       });
 
       showToast(`${t("pos_saleSuccess")} ${fmt(grandTotal)}`);

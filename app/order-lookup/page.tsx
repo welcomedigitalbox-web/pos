@@ -300,6 +300,7 @@ export default function OrderLookupPage() {
         note: o.note || "",
         customerName: o.customer_name || "",
         cashierEmail: o.cashier_email || "",
+        saleRepName: o.sale_rep_name || "",
       });
 
       // Let the receipt mount, then apply the thermal page size for this print only

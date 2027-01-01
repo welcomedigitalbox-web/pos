@@ -42,6 +42,7 @@ export type ReceiptData = {
   note: string;
   customerName: string;
   cashierEmail: string;
+  saleRepName?: string;
 };
 
 // Burmese has no spaces, so a long footer breaks wherever it likes and can
@@ -98,7 +99,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
         <span style={MUTED}>{date}</span>
       </div>
 
-      {(data.customerName || data.cashierEmail) && (
+      {(data.customerName || data.cashierEmail || data.saleRepName) && (
         <>
           <div style={RULE} />
           {data.customerName && (
@@ -106,6 +107,9 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
               <div style={{ ...MUTED, fontSize: 12 }}>Customer</div>
               <div style={{ fontWeight: 600 }}>{data.customerName}</div>
             </>
+          )}
+          {data.saleRepName && (
+            <div style={{ ...MUTED, fontSize: 12, marginTop: 2 }}>Sales rep: {data.saleRepName}</div>
           )}
           {data.cashierEmail && (
             <div style={{ ...MUTED, fontSize: 12, marginTop: 2 }}>{data.cashierEmail.split("@")[0]}</div>

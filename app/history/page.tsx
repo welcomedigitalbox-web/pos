@@ -238,6 +238,7 @@ export default function HistoryPage() {
         note: full.note || "",
         customerName: full.customer_name || "",
         cashierEmail: full.cashier_email || "",
+        saleRepName: full.sale_rep_name || "",
       });
 
       // The receipt renders off-screen; give React a tick before printing,
