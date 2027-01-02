@@ -725,18 +725,21 @@ export default function LabelsPage() {
             }}
           >
             {showName && (() => {
-              // The whole name, up to two lines, bold and sized from the label height,
-              // instead of one small line cut off with "...".
+              // The whole name, up to two lines. Latin in Arial, Burmese in the Burmese
+              // font with extra line height so stacked marks are not cut off.
+              const text = l.label ?? l.name;
+              const hasMM = /[\u1000-\u109F]/.test(text);
               const nameSize = Math.min(3.2, Math.max(2.4, size.h * 0.14));
+              const lh = hasMM ? 1.55 : 1.15;
               return (
                 <div style={{
-                  fontFamily: PRICE_FONT, fontWeight: 700,
-                  fontSize: `${nameSize}mm`, lineHeight: 1.15, textAlign: "center",
-                  maxHeight: `${nameSize * 1.15 * 2}mm`, maxWidth: "100%", overflow: "hidden",
+                  fontFamily: PRICE_FONT, fontWeight: 600,
+                  fontSize: `${nameSize}mm`, lineHeight: lh, textAlign: "center",
+                  maxHeight: `${nameSize * lh * 2}mm`, maxWidth: "100%", overflow: "hidden",
                   display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
-                  wordBreak: "break-word", marginBottom: "0.4mm",
+                  wordBreak: "break-word", marginBottom: "0.2mm",
                 }}>
-                  {(l.label ?? l.name).split(MM_RUN).map((part, i) =>
+                  {text.split(MM_RUN).map((part, i) =>
                     i % 2 === 1
                       ? <span key={i} style={{ fontFamily: MM_PRICE_FONT }}>{part}</span>
                       : part
