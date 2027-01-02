@@ -358,7 +358,8 @@ export default function LabelsPage() {
             }}
           >
             {showName && (() => {
-              const nameSize = Math.min(4.4, Math.max(3.2, cur.w * 0.08));
+              // One modest size for every tag on the sheet; the price is what should stand out.
+              const nameSize = Math.min(3.6, Math.max(2.8, cur.w * 0.055));
               return (
                 <div style={{
                   fontFamily: PRICE_FONT, fontWeight: 600,
@@ -382,11 +383,12 @@ export default function LabelsPage() {
                 is sized from it, so a one-line name gives a bigger price, not a gap. */}
             <div style={{
               flex: "1 1 0", minHeight: 0, display: "flex", alignItems: "center",
-              containerType: "size",
             }}>
               <div style={{
                 fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap",
-                fontSize: `min(62cqh, ${Math.min(16, 100 / (Math.round(l.price).toLocaleString().length + 3) / 0.6).toFixed(2)}cqw)`,
+                // Fixed for the sheet, not taken from what the name leaves: a
+                // two-line name used to shrink the price to nothing.
+                fontSize: `${Math.min(cur.h * 0.3, (cur.w - 6) / ((Math.round(l.price).toLocaleString().length + 3) * 0.6), 11).toFixed(2)}mm`,
               }}>
                 {Math.round(l.price).toLocaleString()} Ks
               </div>
