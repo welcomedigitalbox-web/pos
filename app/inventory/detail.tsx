@@ -30,6 +30,7 @@ export default function ProductDetail({
   const [codes, setCodes] = useState<{ barcode: string; kind: string }[]>([]);
   const [allStores, setAllStores] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [note, setNote] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -48,6 +49,17 @@ export default function ProductDetail({
           .eq("is_active", true),
       ]);
       if (!live) return;
+      if (mv.error) {
+        if (allStores) {
+          setNote("Every shop is for directors only. Showing this shop instead.");
+          setAllStores(false);
+          return;
+        }
+        setNote(mv.error.message);
+        setMoves([]);
+        setLoading(false);
+        return;
+      }
       setMoves((mv.data as Move[]) || []);
       setCodes((bc.data as { barcode: string; kind: string }[]) || []);
       setLoading(false);
@@ -112,14 +124,19 @@ export default function ProductDetail({
           <h4 className="text-sm font-semibold">Movement</h4>
           <label className="text-xs text-slate-500 flex items-center gap-1.5">
             <input type="checkbox" checked={allStores}
-              onChange={(e) => setAllStores(e.target.checked)} />
+              onChange={(e) => { setNote(null); setAllStores(e.target.checked); }} />
             Every shop
           </label>
         </div>
 
         <div className="px-5 pb-8">
           {loading && <div className="text-sm text-slate-400 py-6 text-center">…</div>}
-          {!loading && moves.length === 0 && (
+          {note && (
+            <div className="text-sm text-amber-700 bg-amber-50 rounded px-3 py-2 mb-3">
+              {note}
+            </div>
+          )}
+          {!loading && moves.length === 0 && !note && (
             <div className="text-sm text-slate-400 py-6 text-center">
               Nothing has moved yet.
             </div>
