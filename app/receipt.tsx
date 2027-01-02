@@ -92,7 +92,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
   const date = pick("day") + "/" + pick("month") + "/" + pick("year") + " " + pick("hour") + ":" + pick("minute");
 
   return (
-    <div id="receipt-print" style={{ fontSize: 13, lineHeight: 1.5 }}>
+    <div id="receipt-print" style={{ fontSize: 13, lineHeight: 1.3 }}>
       <div style={{ textAlign: "center", marginBottom: 14 }}>
         <div style={{ fontWeight: 700, fontSize: 15, letterSpacing: 0.3 }}>
           {data.businessName || data.storeId}
@@ -137,7 +137,7 @@ export default function Receipt({ data }: { data: ReceiptData | null }) {
       </div>
 
       {data.items.map((item, i) => (
-        <div key={i} style={{ marginBottom: 8 }}>
+        <div key={i} style={{ marginBottom: 3 }}>
           <div style={{ overflowWrap: "anywhere" }}>{item.name}{item.unit ? " (" + item.unit + ")" : ""}</div>
           <div style={{ display: "grid", gridTemplateColumns: COLS, columnGap: 8 }}>
             <span />

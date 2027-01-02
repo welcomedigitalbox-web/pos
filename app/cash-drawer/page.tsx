@@ -1,5 +1,6 @@
 "use client";
 
+import { printRoll } from "@/lib/print-roll";
 import { useEffect, useState } from "react";
 import { supabase, logActivity } from "@/lib/supabase";
 import { useStore } from "../store-context";
@@ -253,12 +254,8 @@ export default function CashDrawerPage() {
     setZReport(row);
     // Give the hidden report a tick to mount, then apply the till-roll size
     setTimeout(() => {
-      const style = document.createElement("style");
-      style.textContent = "@page { size: 80mm auto; margin: 0; }";
-      document.head.appendChild(style);
-      window.print();
+      printRoll("receipt-print");
       setTimeout(() => {
-        style.remove();
         setZReport(null);
       }, 500);
     }, 300);

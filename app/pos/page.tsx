@@ -1,5 +1,6 @@
 "use client";
 
+import { printRoll } from "@/lib/print-roll";
 import { useEffect, useMemo, useState, useRef } from "react";
 import { matchesSearch } from "@/lib/search";
 import { supabase, Customer, PaymentMethodRow, StoreSettings, LoyaltyTier, SalesRep, ProductCategory, SellableItem, fetchSellableItems, applyWholesalePrices, upsertStoreInventory, yangonToday } from "@/lib/supabase";
@@ -1077,12 +1078,7 @@ export default function POSPage() {
       // injected only for this print and removed afterwards - otherwise every
       // other document (like a purchase order) would print on 80mm paper too.
       setTimeout(() => {
-        const style = document.createElement("style");
-        style.id = "receipt-page-size";
-        style.textContent = "@page { size: 80mm auto; margin: 0; }";
-        document.head.appendChild(style);
-        window.print();
-        setTimeout(() => style.remove(), 500);
+        printRoll("receipt-print");
       }, 300);
     } catch (err) {
       // A Supabase error is a plain object, not an Error, so String() on it

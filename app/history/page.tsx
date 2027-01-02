@@ -1,5 +1,6 @@
 "use client";
 
+import { printRoll } from "@/lib/print-roll";
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Receipt, { ReceiptData } from "../receipt";
@@ -252,12 +253,8 @@ export default function HistoryPage() {
       // The receipt renders off-screen; give React a tick before printing,
       // and inject the thermal-roll page size just for this print
       setTimeout(() => {
-        const style = document.createElement("style");
-        style.textContent = "@page { size: 80mm auto; margin: 0; }";
-        document.head.appendChild(style);
-        window.print();
+        printRoll("receipt-print");
         setTimeout(() => {
-          style.remove();
           setReceipt(null);
           setPrinting(null);
         }, 500);

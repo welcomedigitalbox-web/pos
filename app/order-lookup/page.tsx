@@ -1,5 +1,6 @@
 "use client";
 
+import { printRoll } from "@/lib/print-roll";
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import Receipt, { ReceiptData } from "../receipt";
@@ -324,12 +325,8 @@ export default function OrderLookupPage() {
 
       // Let the receipt mount, then apply the thermal page size for this print only
       setTimeout(() => {
-        const style = document.createElement("style");
-        style.textContent = "@page { size: 80mm auto; margin: 0; }";
-        document.head.appendChild(style);
-        window.print();
+        printRoll("receipt-print");
         setTimeout(() => {
-          style.remove();
           setReceipt(null);
           setPrinting(false);
         }, 500);

@@ -69,6 +69,31 @@ body {
   }
 }
 
+/* Hiding the rest of the screen with visibility still leaves it taking up
+   room, so a short slip fed out extra blank paper. While a receipt is on the
+   page, drop everything that is not the receipt or one of its parents from
+   the layout, and let the parents shrink to the slip. */
+@media print {
+  html:has(#receipt-print),
+  body:has(#receipt-print),
+  body:has(#receipt-print) *:has(#receipt-print) {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+  body:has(#receipt-print) *:not(:has(#receipt-print)):not(#receipt-print):not(#receipt-print *) {
+    display: none !important;
+  }
+  body:has(#receipt-print) #receipt-print {
+    position: relative !important;
+    display: block !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+}
+
 /* A purchase order is a document the supplier keeps, so printing renders a
    dedicated sheet rather than the live screen. */
 @media print {
