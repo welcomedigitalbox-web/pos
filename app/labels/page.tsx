@@ -36,6 +36,7 @@ type Line = {
   code: string;          // what the barcode will carry
   codeKind: string;      // where that code came from
   qty: number;
+  label?: string;        // barcode stickers: text typed for this print only; the product is not changed
   picks?: string[];      // price tags: which of the product's codes to print
 };
 
@@ -552,6 +553,16 @@ export default function LabelsPage() {
                   <tr key={l.key} className="border-t border-slate-100">
                     <td className="px-3 py-2">
                       {l.name}
+                      {mode === "barcode" && (
+                        <input
+                          type="text"
+                          value={l.label ?? l.name}
+                          onChange={(e) => setLines((rows) => rows.map((r) =>
+                            r.key === l.key ? { ...r, label: e.target.value } : r))}
+                          title="Text on the sticker for this print only"
+                          className="mt-1 w-full border border-slate-200 rounded px-2 py-1 text-xs text-slate-700"
+                        />
+                      )}
                       {mode === "price" && (
                         <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                           {codesFor(l.product_id, l.variant_id, l.sku).map((c) => {
@@ -703,7 +714,7 @@ export default function LabelsPage() {
             style={{
               width: `${size.w}mm`,
               height: `${size.h}mm`,
-              padding: "1.5mm 2mm",
+              padding: "1mm 2mm",
               boxSizing: "border-box",
               overflow: "hidden",
               display: "flex",
@@ -713,22 +724,28 @@ export default function LabelsPage() {
               breakInside: "avoid",
             }}
           >
-            {showName && (
-              <div style={{
-                fontFamily: NAME_FONT, fontWeight: 600,
-                fontSize: "2.3mm", lineHeight: 1.6, textAlign: "center",
-                maxHeight: "3.9mm", maxWidth: "100%", overflow: "hidden",
-                whiteSpace: "nowrap", textOverflow: "ellipsis", marginBottom: "0.4mm",
-              }}>
-                {l.name}
-              </div>
-            )}
+            {showName && (() => {
+              // The whole name, up to two lines, bold and sized from the label height,
+              // instead of one small line cut off with "...".
+              const nameSize = Math.min(3.2, Math.max(2.4, size.h * 0.14));
+              return (
+                <div style={{
+                  fontFamily: NAME_FONT, fontWeight: 700,
+                  fontSize: `${nameSize}mm`, lineHeight: 1.15, textAlign: "center",
+                  maxHeight: `${nameSize * 1.15 * 2}mm`, maxWidth: "100%", overflow: "hidden",
+                  display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
+                  wordBreak: "break-word", marginBottom: "0.4mm",
+                }}>
+                  {l.label ?? l.name}
+                </div>
+              );
+            })()}
             <div
-              style={{ width: `${barcodeWidth}mm`, height: `${size.h * 0.4}mm` }}
+              style={{ width: `${barcodeWidth}mm`, height: `${size.h * 0.34}mm` }}
               dangerouslySetInnerHTML={{
                 __html: code128Svg(l.code, {
                   widthMm: barcodeWidth,
-                  heightMm: size.h * 0.4,
+                  heightMm: size.h * 0.34,
                 }),
               }}
             />
