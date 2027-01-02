@@ -726,8 +726,8 @@ export default function LabelsPage() {
           >
             {showName && (() => {
               // The whole name, up to two lines, in a box that always keeps two lines of
-              // room so it can never run into the barcode. Latin in Arial, Burmese in the
-              // Burmese font with extra line height so stacked marks are not cut off.
+              // room so it can never run into the barcode. Latin in bold Arial, Burmese in the
+              // Burmese font at regular weight with extra line height, so stacked marks stay clear.
               const text = l.label ?? l.name;
               const hasMM = /[\u1000-\u109F]/.test(text);
               const nameSize = Math.min(2.8, Math.max(2.0, size.h * 0.12));
@@ -739,7 +739,7 @@ export default function LabelsPage() {
                   overflow: "hidden", marginBottom: "0.2mm", flex: "0 0 auto",
                 }}>
                   <div style={{
-                    fontFamily: PRICE_FONT, fontWeight: 400,
+                    fontFamily: PRICE_FONT, fontWeight: 700,
                     fontSize: `${nameSize}mm`, lineHeight: lh, textAlign: "center",
                     maxHeight: `${nameSize * lh * 2}mm`, maxWidth: "100%", overflow: "hidden",
                     display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
@@ -747,7 +747,7 @@ export default function LabelsPage() {
                   }}>
                     {text.split(MM_RUN).map((part, i) =>
                       i % 2 === 1
-                        ? <span key={i} style={{ fontFamily: MM_PRICE_FONT }}>{part}</span>
+                        ? <span key={i} style={{ fontFamily: MM_PRICE_FONT, fontWeight: 400 }}>{part}</span>
                         : part
                     )}
                   </div>
