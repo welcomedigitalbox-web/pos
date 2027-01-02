@@ -730,13 +730,17 @@ export default function LabelsPage() {
               const nameSize = Math.min(3.2, Math.max(2.4, size.h * 0.14));
               return (
                 <div style={{
-                  fontFamily: NAME_FONT, fontWeight: 700,
+                  fontFamily: PRICE_FONT, fontWeight: 700,
                   fontSize: `${nameSize}mm`, lineHeight: 1.15, textAlign: "center",
                   maxHeight: `${nameSize * 1.15 * 2}mm`, maxWidth: "100%", overflow: "hidden",
                   display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical",
                   wordBreak: "break-word", marginBottom: "0.4mm",
                 }}>
-                  {l.label ?? l.name}
+                  {(l.label ?? l.name).split(MM_RUN).map((part, i) =>
+                    i % 2 === 1
+                      ? <span key={i} style={{ fontFamily: MM_PRICE_FONT }}>{part}</span>
+                      : part
+                  )}
                 </div>
               );
             })()}
