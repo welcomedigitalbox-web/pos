@@ -77,6 +77,8 @@ export default function LabelsPage() {
   const [newCode, setNewCode] = useState("");
   const [lines, setLines] = useState<Line[]>([]);
   const [search, setSearch] = useState("");
+  // Tick several products, then add them in one go.
+  const [picked, setPicked] = useState<Record<string, SellableItem>>({});
   const [size, setSize] = useState(DEFAULT_SIZE);
   const [showPrice, setShowPrice] = useState(false);
   const [showName, setShowName] = useState(true);
@@ -205,6 +207,20 @@ export default function LabelsPage() {
     } finally {
       setBusy(false);
     }
+  }
+
+  function togglePick(i: SellableItem) {
+    setPicked((m) => {
+      const n = { ...m };
+      if (n[i.key]) delete n[i.key]; else n[i.key] = i;
+      return n;
+    });
+  }
+
+  function addPicked() {
+    Object.values(picked).forEach((i) => addItem(i));
+    setPicked({});
+    setSearch("");
   }
 
   function addItem(i: SellableItem, qty = 1) {
@@ -341,17 +357,18 @@ export default function LabelsPage() {
               fontFamily: PRICE_FONT,
             }}
           >
-            <div>
-              {showName && (
+            {showName && (() => {
+              const nameSize = Math.min(4.4, Math.max(3.2, cur.w * 0.08));
+              return (
                 <div style={{
                   fontFamily: PRICE_FONT, fontWeight: 600,
-                  fontSize: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08))}mm`,
-                  // Fixed line height and a fixed two-line box: Latin and Burmese lines
-                  // differ in natural height, which used to push the rule and the price
-                  // to a different place on every tag.
-                  lineHeight: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08)) * 1.6}mm`,
-                  height: `${Math.min(4.4, Math.max(3.2, cur.w * 0.08)) * 1.6 * 2}mm`,
-                  textAlign: "left", overflow: "hidden",
+                  fontSize: `${nameSize}mm`,
+                  // Burmese needs the room above and below a line, so the line
+                  // height stays generous; the box itself is only as tall as the
+                  // name needs (one line or two), and the price takes the rest.
+                  lineHeight: `${nameSize * 1.6}mm`,
+                  maxHeight: `${nameSize * 1.6 * 2}mm`,
+                  textAlign: "left", overflow: "hidden", flex: "0 0 auto",
                 }}>
                   {l.name.split(MM_RUN).map((part, i) =>
                     i % 2 === 1
@@ -359,17 +376,23 @@ export default function LabelsPage() {
                       : part
                   )}
                 </div>
-              )}
-            </div>
-            <div style={{ borderTop: "0.15mm solid #000", marginTop: "1.2mm" }} />
+              );
+            })()}
+            {/* No rule under the name. The price sits in whatever height is left and
+                is sized from it, so a one-line name gives a bigger price, not a gap. */}
             <div style={{
-              marginTop: "1.2mm", fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap",
-              fontSize: `${Math.min(cur.h * 0.26, cur.w * 0.14, 9)}mm`,
+              flex: "1 1 0", minHeight: 0, display: "flex", alignItems: "center",
+              containerType: "size",
             }}>
-              {Math.round(l.price).toLocaleString()} Ks
+              <div style={{
+                fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap",
+                fontSize: `min(62cqh, ${Math.min(16, 100 / (Math.round(l.price).toLocaleString().length + 3) / 0.6).toFixed(2)}cqw)`,
+              }}>
+                {Math.round(l.price).toLocaleString()} Ks
+              </div>
             </div>
             <div style={{
-              marginTop: "auto", textAlign: "right", whiteSpace: "nowrap", overflow: "hidden",
+              flex: "0 0 auto", textAlign: "right", whiteSpace: "nowrap", overflow: "hidden",
               textOverflow: "ellipsis", lineHeight: 1.1, fontWeight: 400,
               fontSize: "2.2mm", letterSpacing: "0.1mm", color: "#222",
             }}>
@@ -473,15 +496,39 @@ export default function LabelsPage() {
               placeholder={t("labels_search")}
               className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm"
             />
-            {found.length > 0 && (
-              <div className="border border-slate-200 rounded-lg mt-1 divide-y divide-slate-100 max-h-56 overflow-y-auto">
-                {found.map((i) => (
-                  <button key={i.key} onClick={() => { addItem(i); setSearch(""); }}
-                    className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50">
-                    {i.display_name}
-                    <span className="text-slate-400 ml-2">{i.sku}</span>
-                  </button>
-                ))}
+            {(found.length > 0 || Object.keys(picked).length > 0) && (
+              <div className="border border-slate-200 rounded-lg mt-1">
+                <div className="flex items-center justify-between gap-2 px-3 py-2 bg-slate-50 border-b border-slate-100 text-xs text-slate-500">
+                  <span>Tick the products, then add them together.</span>
+                  <span className="flex items-center gap-3">
+                    {found.length > 0 && (
+                      <button type="button" className="text-slate-600 underline"
+                        onClick={() => setPicked((m) => { const n = { ...m }; found.forEach((i) => { n[i.key] = i; }); return n; })}>
+                        Tick all shown
+                      </button>
+                    )}
+                    {Object.keys(picked).length > 0 && (
+                      <button type="button" className="text-slate-600 underline" onClick={() => setPicked({})}>
+                        Untick all
+                      </button>
+                    )}
+                    <button type="button" disabled={Object.keys(picked).length === 0} onClick={addPicked}
+                      className="px-3 py-1 rounded-md bg-orange-600 text-white text-xs font-medium disabled:opacity-40">
+                      Add selected ({Object.keys(picked).length})
+                    </button>
+                  </span>
+                </div>
+                <div className="divide-y divide-slate-100 max-h-56 overflow-y-auto">
+                  {found.map((i) => (
+                    <label key={i.key} className="flex items-center gap-2 w-full px-3 py-2 text-sm hover:bg-slate-50 cursor-pointer">
+                      <input type="checkbox" checked={!!picked[i.key]} onChange={() => togglePick(i)} />
+                      <span>
+                        {i.display_name}
+                        <span className="text-slate-400 ml-2">{i.sku}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
               </div>
             )}
           </div>
